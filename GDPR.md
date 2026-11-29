@@ -1,6 +1,6 @@
 # dropQbsd -- GDPR
 
-For dropQbsd 0.4.0. Last reviewed: 2026-11-28.
+For dropQbsd 0.4.0. Last reviewed: 2026-11-29.
 
 ## 1. The structural problem
 
@@ -108,13 +108,13 @@ The relevant properties for a controller are architectural, not procedural:
 | | Mainstream stack | dropQbsd on the BSD family |
 | -- | -- | -- |
 | **Telemetry** | Vendor-defined, on by default | None in the base system (applications are separate -- see section 4) |
-| **Auditability** | Closed source | ~6,580 lines of shell and C, all of it readable: ~3,900 shell, ~2,110 installer/updater, ~500 templates, 74 C |
+| **Auditability** | Closed source | ~6,730 lines of shell and C, all of it readable: ~4,050 shell, ~2,110 installer/updater, ~500 templates, 74 C |
 | **Licensing cost** | OS + productivity + endpoint security | None (ISC license) |
 | **Endpoint security model** | Reactive scanning software with root access | Domain isolation enforced by Unix permissions and `pf` |
 | **Verification method** | Contract, certification, audit report -- each an intermediary whose scope you must also trust | Direct source inspection -- no intermediary, no scope to negotiate |
 | **Default posture** | Maximise collection, opt out where possible | Minimise exposure, default-deny |
 
-The split matters more than the total. The **~3,900 lines that run** --
+The split matters more than the total. The **~4,050 lines that run** --
 `sbin/`, `libexec/`, `admin/` -- are covered by a signed manifest that
 `verify_integrity` checks every five minutes: tampering is detected, not
 merely discouraged. The **~2,110 that build the system**, in `installer/`, are

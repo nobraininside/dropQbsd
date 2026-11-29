@@ -13,7 +13,7 @@ Qubes-style domain isolation using native Unix users, `pf`, and `ksh`. Web, mail
 and documents run as separate users with no shared access except a policed drop
 zone. No hypervisor, no VM images, no daemon.
 
-About 6,580 lines in total, comments and blank lines excluded
+About 6,730 lines in total, comments and blank lines excluded
 (counted -- see [Recount it](#recount-it)). One person who knows shell
 can read all of it in a day -- and audit it, boundaries and all, in a few.
 
@@ -33,7 +33,7 @@ Zero lock-in.
 [![Mirror](https://img.shields.io/badge/mirror-GitHub-181717?logo=github)](https://github.com/nobraininside/dropQbsd)
 [![Mirror](https://img.shields.io/badge/mirror-SourceHut-000000?logo=git)](https://git.sr.ht/~nobraininside/dropQbsd)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-11-28
+For dropQbsd 0.4.0. Last reviewed: 2026-11-29
 
 ---
 
@@ -1211,7 +1211,7 @@ and boring -- exactly what you want from a security tool.
 
 Comments and blank lines excluded, in four parts:
 
-- **~3,900** of shell -- what runs: `sbin/`, `libexec/`, `admin/`.
+- **~4,050** of shell -- what runs: `sbin/`, `libexec/`, `admin/`.
   Covered by the signed manifest that `verify_integrity` checks.
 - **~2,110** for the `installer/` and `update.sh` tree -- what builds the
   system. Runs once, as root, before any firewall exists. Not copied to
@@ -1219,7 +1219,7 @@ Comments and blank lines excluded, in four parts:
 - **~500** of shell templates.
 - **74** of C.
 
-Total: about 6,580 lines.
+Total: about 6,730 lines.
 
 Nothing up our sleeve -- the numbers are reproducible:
 

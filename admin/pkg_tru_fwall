@@ -195,16 +195,24 @@ trap 'cleanup' 0
 #-----------------------------------------------------------------------------
 grant_dns
 
+run_pkg() {
+    RC_FILE=$(mktemp /tmp/dropqbsd.rc.XXXXXX) || exit 1
+    TMP_OUT=$(mktemp /tmp/dropqbsd.out.XXXXXX) || exit 1
+    { "$@" 2>&1; echo $? > "$RC_FILE"; } \
+    | tee "$TMP_OUT" \
+    | while IFS= read -r line; do log "$line"; done
+    RC=$(cat "$RC_FILE")
+    OUT=$(cat "$TMP_OUT")
+    rm -f "$RC_FILE" "$TMP_OUT"
+}
+
 if [ "$1" = "-u" ]; then
     log "Running: $PKG_CMD $PKG_UPGRADE"
-    OUT=$("$PKG_CMD" $PKG_UPGRADE 2>&1)
-    RC=$?
+    run_pkg "$PKG_CMD" $PKG_UPGRADE
 else
     log "Running: $PKG_CMD $PKG_INSTALL $*"
-    OUT=$("$PKG_CMD" $PKG_INSTALL "$@" 2>&1)
-    RC=$?
+    run_pkg "$PKG_CMD" $PKG_INSTALL "$@"
 fi
-log "$OUT"
 
 revoke_dns
 
