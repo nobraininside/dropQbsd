@@ -51,52 +51,60 @@ if [ -f "$LOCKDIR" ]; then
     rm -f "$LOCKDIR"
 fi
 
+# pid_alive: kill -0 succeeds on a zombie (the pid lingers until the
+# parent reaps it) and on a reused pid (an unrelated process wearing
+# the old number). Neither is a live holder. Empty ps output means
+# the pid vanished.
+pid_alive() {
+    kill -0 "$1" 2>/dev/null || return 1
+    case "$(ps -p "$1" -o state= 2>/dev/null)" in
+        ""|Z*|z*|*zombie*) return 1 ;;
+    esac
+    return 0
+}
+
 # lock_acquire: the lock directory carries a 'pid' file. Age alone
 # cannot distinguish a killed cycle from a live but slow one, and
 # reclaiming a live process's lock would let two enforcers overlap.
+# Liveness is by pid: a zombie (kill -0 succeeds; the pid lingers
+# until reaped) and a reused pid (an unrelated process wearing the
+# old number) are NOT live holders and are reclaimed. With no pid
+# file, the TTL decides; the reclaim itself is an atomic rename.
+# The trap is installed here, right after the pid write, and removes
+# the lock only if it still carries THIS pid.
 lock_acquire() {
-    if mkdir "$LOCKDIR" 2>/dev/null; then
-        printf '%s\n' "$$" > "$LOCKDIR/pid"
-        return 0
-    fi
+    if ! mkdir "$LOCKDIR" 2>/dev/null; then
+        LOCK_PID=""
+        LOCK_PID=$(cat "$LOCKDIR/pid" 2>/dev/null)
+        LOCK_AGE=$(( $(date +%s) - $(stat -f '%m' "$LOCKDIR" 2>/dev/null || echo 0) ))
 
-    LOCK_AGE=$(( $(date +%s) - $(stat -f '%m' "$LOCKDIR" 2>/dev/null || echo 0) ))
-    LOCK_PID=$(cat "$LOCKDIR/pid" 2>/dev/null)
-
-    # No pid file: a lock from an older version. Use the TTL.
-    if [ -z "$LOCK_PID" ]; then
-        [ "$LOCK_AGE" -le "$LOCK_TTL" ] && return 1
-        rm -f "$LOCKDIR/pid" 2>/dev/null
-        rmdir "$LOCKDIR" 2>/dev/null
-        mkdir "$LOCKDIR" 2>/dev/null || return 1
-        printf '%s\n' "$$" > "$LOCKDIR/pid"
-        return 0
-    fi
-
-    if kill -0 "$LOCK_PID" 2>/dev/null; then
-        # A live process holds the lock. Never reclaim: a slow cycle
-        # on a large tree is not an orphan, and a reused pid must be
-        # investigated, not overridden.
-        if ps -p "$LOCK_PID" -o args= 2>/dev/null | grep -q 'enforce_drop'; then
+        # No pid file: the winner may still be between mkdir and the
+        # pid write. Wait out the TTL before reclaiming.
+        if [ -z "$LOCK_PID" ]; then
+            [ "$LOCK_AGE" -le "$LOCK_TTL" ] && return 1
+        # Live holder: pid exists, is not a zombie, and is this enforcer.
+        elif pid_alive "$LOCK_PID" &&
+             ps -p "$LOCK_PID" -o args= 2>/dev/null | grep -q 'libexec/enforce_drop'; then
             log_write "lock held by live pid $LOCK_PID (age ${LOCK_AGE}s); skipping"
-        else
-            log_write "lock pid $LOCK_PID is alive but not enforce_drop; investigate"
+            return 1
         fi
-        return 1
+
+        # Stale: dead pid, zombie, reused pid, or an old lock without
+        # a pid file past its TTL. Rename first so exactly one
+        # reclaimer wins, then delete the detached corpse.
+        mv "$LOCKDIR" "$LOCKDIR.stale.$$" 2>/dev/null || return 1
+        rm -rf "$LOCKDIR.stale.$$"
+        mkdir "$LOCKDIR" 2>/dev/null || return 1
     fi
 
-    # Dead pid: orphaned. Reclaim at any age.
-    rm -f "$LOCKDIR/pid" 2>/dev/null
-    rmdir "$LOCKDIR" 2>/dev/null
-    mkdir "$LOCKDIR" 2>/dev/null || return 1
     printf '%s\n' "$$" > "$LOCKDIR/pid"
+    trap '[ "$(cat "$LOCKDIR/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCKDIR"' EXIT
     return 0
 }
 
 if ! lock_acquire; then
     exit 0
 fi
-trap 'rm -f "$LOCKDIR/pid"; rmdir "$LOCKDIR" 2>/dev/null' EXIT
 
 DROP_DIR="/home/drop"
 QUARANTINE_DIR="$DROP_DIR/_quarantine"

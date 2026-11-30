@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (manual procedure)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-11-28.
+For dropQbsd 0.4.0. Last reviewed: 2026-11-30.
 
 > **This is the manual, step-by-step procedure.** For the
 > recommended path -- the semi-automatic installer and updater --
@@ -1116,9 +1116,14 @@ The enforcers that can overlap use an atomic `mkdir` lock to prevent concurrent 
 (`enforce_drop` and `enforce_sync`; `enforce_home` is a simple stat + fix and takes
 no lock). The lock directories live in `/var/run/` and are cleared on reboot.
 
-A lock older than `LOCK_TTL` (900 s) whose owner **no longer exists** is reclaimed.
-A lock older than the TTL whose owner is **still alive** is left in place **and logged**:
-the cycle takes seconds, so a live owner after 15 minutes means a hung process,
+A lock whose owner **no longer exists**, is a **zombie** (`kill -0` succeeds but
+the process is unreaped), or whose pid has been **reused** by an unrelated process
+is reclaimed immediately, whatever its age: the reclaim is an atomic rename, so
+exactly one cycle wins.
+A lock held by a **live enforcer** is never reclaimed: it is left in place **and
+logged** every cycle. `LOCK_TTL` (900 s) applies only to a lock directory with **no
+pid file** -- a winner killed between `mkdir` and the pid write.
+The cycle takes seconds, so a live owner after 15 minutes means a hung process,
 not a slow one -- inspect it (`ps -p <pid>`) before removing the lock by hand.
 
 ### Enforcer rules
@@ -1126,10 +1131,10 @@ not a slow one -- inspect it (`ps -p <pid>`) before removing the lock by hand.
 1. **No silent exits.** An enforcer may exit silently ONLY when there is
    nothing to do, or when another instance holds the lock. Where a lock
    is used (`enforce_drop`, `enforce_sync`), it is acquired via atomic `mkdir`
-   with a TTL: an orphaned lock (owner killed mid-cycle) is reclaimed by age
-   instead of blocking every future run forever. The TTL is deliberately
-   generous -- a cycle takes seconds, so a lock older than a few minutes is
-   garbage, never a running cycle.
+   with a pid file: an orphaned lock (owner killed mid-cycle, pid now dead,
+   a zombie, or reused) is reclaimed by pid instead of blocking every future
+   run forever. The TTL guards only the case with no pid file -- a winner
+   killed between `mkdir` and the pid write. 
 
 2. **Count what you fix, fix what you count.** Every fix command uses the same
    filter as its counter, so no action can happen without its log line (and
@@ -1302,7 +1307,8 @@ for l in /var/run/enforce_drop.lock /var/run/enforce_sync.lock; do
     [ -d "$l" ] && echo "lock: $l"
 done
 # A lock persisting over several checks = blocked enforcer:
-# reclaim it (rmdir) and investigate what killed the cycle.
+# reclaim it with rm -rf (any leftover file makes rmdir fail) and
+# investigate what killed the cycle.
 ```
 
 ---
