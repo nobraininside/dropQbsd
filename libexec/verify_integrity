@@ -39,8 +39,10 @@
 #
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/verify_integrity
-#    OR
 #    Verify
+#
+#  Run as:       root (cron, every 5 minutes)
+#  Exit:         0 = all files verified, non-zero = violation or setup error
 # ==========================================================
 
 

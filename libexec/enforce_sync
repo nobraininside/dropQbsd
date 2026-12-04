@@ -25,15 +25,22 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_sync
-#    OR
 #    Ensync
+#
+#  Run as:       root (cron, every minute)
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 LOCKDIR="/var/run/enforce_sync.lock"
-LOCK_TTL=900   # seconds. Used only for locks without a pid file.
+LOCK_TTL=900 # seconds. Used only for locks without a pid file.
 LOG_FILE="/var/log/dropQbsd/enforce_sync.log"
+
+# Create the log on the first cycle: an idle enforcer writes nothing,
+# but the file must exist so tail and the post-install checks work.
+[ -f "$LOG_FILE" ] || { : >> "$LOG_FILE"; chmod 640 "$LOG_FILE"; }
 
 #-----------------------------------------------------------------------------
 # LOG FUNCTION

@@ -19,8 +19,11 @@
 #  Path: /opt/dropQbsd/admin/build_run_app
 #  Permissions: chmod 700, root:wheel
 #
-#  Usage (as root):
+#  Usage:
 #    /opt/dropQbsd/admin/build_run_app
+#
+#  Run as:       root
+#  Exit:         0 = binary built, non-zero = error
 # ==========================================================
 
 set -eu

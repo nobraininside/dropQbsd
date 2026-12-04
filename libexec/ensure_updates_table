@@ -26,10 +26,13 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/ensure_updates_table
-#    OR
 #    Enupdates
+#
+#  Run as:       root (cron, every 15 minutes)
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 TABLE="updates"

@@ -18,7 +18,7 @@
 #
 #  SCOPE: one file or directory per invocation. Passing more
 #  than one argument is an error, not a batch operation.
-#  To move several files from nnn, select them and use the
+#  To copy several files from nnn, select them and use the
 #  plugin (nnnqcp), which loops over the selection
 #
 #  Path: /opt/dropQbsd/sbin/qcp
@@ -26,15 +26,19 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/qcp SOURCE
-#    OR
 #    Qcp SOURCE
+#
+#    SOURCE     file or directory to copy into /home/drop
+#  Run as:       any domain user
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 set -u
 
-# Conductor account fallback: qmv is invoked via the wrapper, which
+# Conductor account fallback: qcp is invoked via the wrapper, which
 # exports CONDUCTOR_USER. Guard against direct invocation anyway
 # (set -u would abort on an unset variable).
 : "${CONDUCTOR_USER:=conductor}"
@@ -49,7 +53,7 @@ DST="/home/drop"
 # unambiguous. To process several files from nnn, select them
 # and use the nnnqcp plugin, which loops over the selection.
 if [ $# -lt 1 ]; then
-    echo "Usage: qcp <file_or_directory>" >&2
+    echo "Usage: qcp SOURCE" >&2
     exit 1
 fi
 
@@ -65,7 +69,7 @@ TARGET="$1"
 # ARGUMENT VALIDATION
 #-----------------------------------------------------------------------------
 if [ -z "$TARGET" ]; then
-    echo "Usage: $(basename "$0") <file_or_directory>" >&2
+    echo "Usage: qcp SOURCE" >&2
     exit 1
 fi
 
@@ -115,8 +119,8 @@ DEST_PATH="$DST/$NAME"
 # replacing an entry another domain may be about to import is a data
 # loss waiting to happen. Fail explicitly instead.
 # Early exit here avoids copying anything when the destination
-# already exists; the final mv still uses -f to close the race
-# between this check and the move.
+# already exists; the final mv uses -n, so a concurrent creator is
+# never overwritten; the staging check turns that into a hard error
 if [ -e "$DEST_PATH" ]; then
     echo "Error: '$NAME' already exists in the drop zone." >&2
     echo "       Remove it first, or import it with Qimport." >&2
@@ -164,13 +168,31 @@ fi
 #-----------------------------------------------------------------------------
 # MOVE STAGING INTO PLACE AND APPLY FINAL PERMISSIONS
 #-----------------------------------------------------------------------------
-if mv -f "$STAGING/$NAME" "$DEST_PATH"; then
-    find "$DEST_PATH" -type d -exec chmod 570 {} +
-    find "$DEST_PATH" -type f -exec chmod 440 {} +
-    find "$DEST_PATH" -exec touch {} +
-    rmdir "$STAGING" 2>/dev/null || true
+if [ -f "$STAGING/$NAME" ] && [ ! -L "$STAGING/$NAME" ]; then
+    # Atomic no-clobber publish for a regular file: ln fails if
+    # DEST_PATH exists, on every BSD. OpenBSD mv has no -n.
+    if ! ln "$STAGING/$NAME" "$DEST_PATH" 2>/dev/null; then
+        echo "Error: '$NAME' appeared in the drop zone while copying." >&2
+        echo "Nothing was replaced. Staging removed." >&2
+        rm -rf "$STAGING"
+        exit 1
+    fi
+    rm -f "$STAGING/$NAME"
 else
-    echo "Error: move from staging failed. Staging left at $STAGING" >&2
-    exit 1
+    # Directories: no portable no-clobber rename. Re-check, then move.
+    if [ -e "$DEST_PATH" ]; then
+        echo "Error: '$NAME' appeared in the drop zone while copying." >&2
+        echo "Nothing was replaced. Staging removed." >&2
+        rm -rf "$STAGING"
+        exit 1
+    fi
+    if ! mv "$STAGING/$NAME" "$DEST_PATH"; then
+        echo "Error: move from staging failed. Staging left at $STAGING" >&2
+        exit 1
+    fi
 fi
+find "$DEST_PATH" -type d -exec chmod 570 {} +
+find "$DEST_PATH" -type f -exec chmod 440 {} +
+find "$DEST_PATH" -exec touch {} +
+rmdir "$STAGING" 2>/dev/null || true
 

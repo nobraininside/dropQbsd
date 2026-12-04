@@ -30,13 +30,16 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
+#  Note: this does NOT perform a release upgrade. For a release
+#        upgrade, run upgrade_tru_fwall.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/update_tru_fwall
-#    OR
 #    Update
 #
-#  Note: This does NOT perform a release upgrade.
-#        For release upgrades, run upgrade_tru_fwall.
+#  Run as:       root
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 ENSURE_SCRIPT="/opt/dropQbsd/libexec/ensure_updates_table"

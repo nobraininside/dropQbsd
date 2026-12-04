@@ -32,10 +32,15 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/qimport SOURCE [DIRECTORY]
-#    OR
 #    Qimport SOURCE [DIRECTORY]
+#
+#    SOURCE      file or directory in /home/drop
+#    [DIRECTORY] destination (default: ~/Downloads)
+#  Run as:       any domain user
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 set -eu
@@ -61,7 +66,7 @@ export HOME USER
 # files from nnn, select them and use the nnnqimport plugin,
 # which loops over the selection.
 if [ $# -lt 1 ]; then
-    echo "Usage: qimport <source> [destination]" >&2
+    echo "Usage: qimport SOURCE [DIRECTORY]" >&2
     exit 1
 fi
 

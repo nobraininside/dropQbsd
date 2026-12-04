@@ -33,10 +33,14 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/upgrade_tru_fwall RELEASE
-#    OR
-#    Upgrade RELEASE        (e.g. 16.0-RELEASE on FreeBSD)
+#    Upgrade RELEASE
+#
+#    RELEASE     target release (e.g. 16.0-RELEASE on FreeBSD)
+#  Run as:       root
+#  Exit:         0 = upgrade started, non-zero = error
 #
 #  WARNING: on OpenBSD, sysupgrade reboots automatically.
 #  On FreeBSD the reboot decision stays with the operator:

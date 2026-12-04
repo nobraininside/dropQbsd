@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (manual procedure)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-11-30.
+For dropQbsd 0.4.0. Last reviewed: 2026-12-04.
 
 > **This is the manual, step-by-step procedure.** For the
 > recommended path -- the semi-automatic installer and updater --
@@ -1170,41 +1170,44 @@ After installation, verify each domain can perform its function:
 ### Verifying the enforcers (runbook)
 
 Each test exercises one branch. Expected output is shown after each command.
-All drop-zone test files age out on their own (30 min); remove Sync test files
-manually.
 
-The enforcers skip files younger than `GRACE_MIN=2` minutes.
+The enforcers create their log at startup, so `tail` works on a fresh system.
+An empty log is normal: `enforce_home` writes `cycle complete` on every run,
+while `enforce_drop` and `enforce_sync` write only when they fix something.
+
 `enforce_home` has no grace period and fixes immediately.
-`enforce_drop`/`enforce_sync` need `sleep 150` after creating the test
-file. If a manual run exits immediately, cron holds the lock; wait for
-`/var/run/enforce_drop.lock` or `/var/run/enforce_sync.lock` to
-disappear and retry.
+`enforce_drop`/`enforce_sync` skip files younger than `GRACE_MIN=2` minutes;
+`-mmin +2` rounds up, so `sleep 150` is enough. A manual run that changes
+nothing means the file was still too young or cron had already fixed it --
+not that the lock is held. A lock lasts only for the duration of a cycle
+(milliseconds on a small drop zone).
 
-**What the enforce_drop tests exercise.** The four cases are distinct:
+Plain drop-zone test files age out on their own (30 minutes). Quarantined
+items do not: `_quarantine` is excluded from the main loop and rotated at
+`QUARANTINE_MAX_DAYS=30` days, so remove them by hand. Remove Sync test
+files manually.
+
+**What the enforce_drop tests exercise.** The three cases are distinct:
 - a file with an **old mtime** is deleted as `abandoned` at the first
   cycle, before any mode/GID check;
 - a **young** file with the wrong mode is fixed (`chmod 440`/`570`);
-- a **young** file with the wrong GID is quarantined, whatever its mode;
-- a **young, root-owned** file is left exactly as it is, whatever its mode and
-  group: this is an exporter's `*.tar.gz.tmp` archive mid-write. Neither the
-  mode fix (`440`/`570`) nor the GID quarantine applies to it -- the GID branch
-  is explicitly "wrong GID **and not root-owned**", and the mode branch requires
-  the correct GID.
-
+- a **young** file with the wrong GID is quarantined, whatever its mode.
 Use `touch` to reset the mtime; otherwise the file is treated as stale
 and never reaches the mode or GID branch.
 
+**Cron liveness.** There is no reliable log line to watch for `enforce_drop`
+while the drop zone is idle: the enforcer is silent when it has nothing to
+fix, and its lock is held for milliseconds every minute. Liveness is proved
+by the enforcement tests themselves. `enforce_home` writes on every cycle:
 
 ```sh
-# --- enforce_drop: cron is running (watch for ~2 minutes) ------
-before=$(tail -1 /var/log/dropQbsd/enforce_drop.log 2>/dev/null)
 i=0
-while [ $i -lt 24 ]; do
-    now=$(tail -1 /var/log/dropQbsd/enforce_drop.log 2>/dev/null)
-    [ -n "$now" ] && [ "$now" != "$before" ] && break
-    i=$(( i + 1 )); sleep 5
+while [ "$i" -lt 90 ]; do
+    tail -1 /var/log/dropQbsd/enforce_home.log 2>/dev/null | grep -q 'cycle complete' && break
+    sleep 1; i=$((i+1))
 done
-[ $i -lt 24 ] && echo "OK: cycle observed" || echo "WARN: no log line in 2 min -- run Endrop by hand"
+[ "$i" -lt 90 ] && echo "OK: cycle observed" \
+    || echo "FAIL: no cycle in 90s -- check 'crontab -l | grep dropQbsd' and the cron service"
 ```
 
 ```sh
@@ -1213,10 +1216,12 @@ touch /home/drop/t_perm.txt
 chmod 600 /home/drop/t_perm.txt
 chgrp drop /home/drop/t_perm.txt
 sleep 150
+/opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_drop
 stat -f '%Lp %N' /home/drop/t_perm.txt
-# 0440 /home/drop/t_perm.txt
+# 440 /home/drop/t_perm.txt
 tail -1 /var/log/dropQbsd/enforce_drop.log
 # abandoned=0 quarantined=0 perms_fixed=1
+rm -f /home/drop/t_perm.txt
 ```
 
 ```sh
@@ -1224,36 +1229,29 @@ tail -1 /var/log/dropQbsd/enforce_drop.log
 touch /home/drop/t_quar.txt
 chown userdoc:wheel /home/drop/t_quar.txt
 sleep 150
+/opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_drop
 ls /home/drop/_quarantine/
 # t_quar.txt_<pid>   t_quar.txt_<pid>.txt
-# The ticket must show NUMERIC gid/uid (Expected GID: <n>).
+grep 'Expected GID:' /home/drop/_quarantine/t_quar.txt_*.txt | tail -1
+# Expected GID: <n> (group 'drop')
+rm -f /home/drop/_quarantine/t_quar.txt_*
 ```
 
 ```sh
 # --- enforce_drop: atomic publish is untouchable ---------------
+# The export branch has no grace period: no sleep needed.
 touch /home/drop/userweb_export/www_t.tar.gz.tmp
 chmod 600 /home/drop/userweb_export/www_t.tar.gz.tmp
-sleep 150
+/opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_drop
 stat -f '%Lp %N' /home/drop/userweb_export/www_t.tar.gz.tmp
-# 0600 ... -- must NOT be 440: root-owned files are outside both branches.
+# 600 ... -- must NOT be 440
+rm -f /home/drop/userweb_export/www_t.tar.gz.tmp
 ```
 
 ```sh
-# --- enforce_home: cron is running (watch for ~1 minute) ------
-before=$(tail -1 /var/log/dropQbsd/enforce_home.log 2>/dev/null)
-i=0
-while [ $i -lt 24 ]; do
-    now=$(tail -1 /var/log/dropQbsd/enforce_home.log 2>/dev/null)
-    [ -n "$now" ] && [ "$now" != "$before" ] && break
-    i=$(( i + 1 )); sleep 5
-done
-[ $i -lt 24 ] && echo "OK: cycle observed" || echo "WARN: no log line in 2 min -- run Enhome by hand"
-```
-
-```sh
-# --- enforce_home: home mode enforcement (wait > 2 min) --------
+# --- enforce_home: home mode enforcement -----------------------
 chmod 755 /home/userdoc
-sleep 150
+/opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_home
 stat -f '%Lp %N' /home/userdoc
 # 700 /home/userdoc
 grep 'fixed mode: /home/userdoc' /var/log/dropQbsd/enforce_home.log | tail -1
@@ -1264,7 +1262,7 @@ grep 'fixed mode: /home/userdoc' /var/log/dropQbsd/enforce_home.log | tail -1
 # --- enforce_home: home owner/group enforcement ----------------
 chown userdoc:wheel /home/usermail
 chmod 755 /home/usermail
-sleep 150
+/opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_home
 stat -f '%Lp %Su:%Sg %N' /home/usermail
 # 700 usermail:usermail /home/usermail
 grep -E 'fixed (mode|owner|group): /home/usermail' \
@@ -1276,7 +1274,9 @@ grep -E 'fixed (mode|owner|group): /home/usermail' \
 
 ```sh
 # --- enforce_home: cycle count (after 2a/2b) -------------------
-grep 'cycle complete: fixed=[1-9]' /var/log/dropQbsd/enforce_home.log | tail -1
+# 3 when the usermail run fixes mode+owner+group; 4 if one cycle
+# also caught the chmod on /home/userdoc.
+grep -E 'cycle complete: fixed=(3|4)' /var/log/dropQbsd/enforce_home.log | tail -1
 # cycle complete: fixed=3
 ```
 
@@ -1293,10 +1293,12 @@ touch /home/userdoc/Sync/t_test.txt
 chmod 600 /home/userdoc/Sync/t_test.txt
 chown root:wheel /home/userdoc/Sync/t_test.txt
 sleep 150
-ls -l /home/userdoc/Sync/t_test.txt
-# -rw-rw---- 1 userdoc userdoc ...
+/opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_sync
+stat -f '%Lp %Su:%Sg %N' /home/userdoc/Sync/t_test.txt
+# 660 userdoc:userdoc /home/userdoc/Sync/t_test.txt
 tail -1 /var/log/dropQbsd/enforce_sync.log
 # fixed: 1 file, 0 dir, 1 owner/group
+rm -f /home/userdoc/Sync/t_test.txt
 ```
 
 ```sh
@@ -1306,9 +1308,8 @@ tail -1 /var/log/dropQbsd/enforce_sync.log
 for l in /var/run/enforce_drop.lock /var/run/enforce_sync.lock; do
     [ -d "$l" ] && echo "lock: $l"
 done
-# A lock persisting over several checks = blocked enforcer:
-# reclaim it with rm -rf (any leftover file makes rmdir fail) and
-# investigate what killed the cycle.
+# A lock persisting over several checks = blocked enforcer: read
+# $l/pid, check the process, then rmdir and investigate.
 ```
 
 ---

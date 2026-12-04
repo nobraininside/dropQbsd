@@ -18,10 +18,13 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/update_services_table
-#    OR
 #    Upservices
+#
+#  Run as:       root (cron, every 15 minutes)
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 LOCAL_CONF="/etc/dropQbsd/local.conf"

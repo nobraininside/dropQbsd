@@ -17,15 +17,13 @@
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
 #  Usage:
-#    Add new package(s)
-#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/pkg_tru_fwall pkg1 [pkg2...]
-#    OR
-#    Pkg pkg1 [pkg2 ...]
+#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/pkg_tru_fwall [-u | PACKAGE ...]
+#    Pkg [-u | PACKAGE ...]
 #
-#    Update all packages
-#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/pkg_tru_fwall -u
-#    OR
-#    Pkg -u
+#    -u           update all installed packages
+#    PACKAGE ...  install or update the named packages
+#  Run as:        root
+#  Exit:          0 = success, non-zero = error
 # ==========================================================
 
 ENSURE_SCRIPT="/opt/dropQbsd/libexec/ensure_updates_table"

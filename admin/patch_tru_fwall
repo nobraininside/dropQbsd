@@ -18,10 +18,13 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/patch_tru_fwall
-#    OR
 #    Patch
+#
+#  Run as:       root
+#  Exit:         0 = success, non-zero = error
 #
 #  Note: on PkgBase, base is packaged, so Patch is
 #  equivalent to Pkg -u. Patch exists for parity and for

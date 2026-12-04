@@ -1,7 +1,7 @@
 # dropQbsd v0.4.0 -- Release Notes
 
-**Release date:** 2026-11-22
-**Revised:** 2026-11-28
+**Release date:** 2026-12-04
+**Revised:** 2026-12-04
 
 ## Overview
 
@@ -98,8 +98,12 @@ OpenBSD remains the reference platform; FreeBSD remains fully supported.
 - **Optional packages.** `optional_packages_list` uses three columns and
   `pkg info -q` on FreeBSD; `password-store pass`, `xdialog Xdialog`,
   `setxkbmap setxkbmap`.
-- **Enforcers.** `enforce_drop`/`enforce_sync` use `GRACE_MIN=2`;
-  the tests sleep 150 seconds; `enforce_home` has no grace period.
+- **Enforcers.** `enforce_drop`/`enforce_sync` use `GRACE_MIN=2` and
+  create their log files at startup, so `tail` works on a fresh install;
+  `enforce_home` has no grace period. The verification steps wait past
+  the grace period (`sleep 150`; `-mmin +2` rounds up on BSD) before
+  asserting. The installer's final steps, INSTALL.md 3.4/4.2 and
+  INSTALL_MANUAL.md 9 carry one runbook and the same expected output.
 
 
 ### Session model
@@ -375,7 +379,13 @@ Problems present in 0.3.0 and corrected here.
   `profile_for_etc` parses them.
 - **Qsite cache.** `~/.cache/dropQbsd` pre-created as `user:user 700`.
 - **`setxkbmap`.** Added to the optional packages and the session.
-- **`GRACE_MIN=2`.** Enforcer tests now sleep 150 seconds.
+- **Enforcer verification.** The manual steps now sleep past
+  `GRACE_MIN=2` before asserting, and read the logs the enforcers create
+  at startup. A run that changes nothing is the grace period, not a lock.
+  The duplicated test bodies in INSTALL.md were reduced to the short form
+  in 3.4, with 4.2 pointing to the single runbook in INSTALL_MANUAL.md 9;
+  that runbook now cleans up quarantined test files (kept 30 days, not 30
+  minutes) and drops the unnecessary sleep from the atomic-publish test.
 
 ## Upgrade notes -- from v0.3.0
 

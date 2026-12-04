@@ -12,9 +12,12 @@
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
 #  Usage:
-#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/xterm_userdoc  [command [args...]]
-#    OR
-#    Xtuserdoc  [command [args...]]
+#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/xterm_userdoc [COMMAND [ARG...]]
+#    Xtuserdoc [COMMAND [ARG...]]
+#
+#    [COMMAND [ARG...]]  command to run inside the terminal (default: shell)
+#  Run as:               userdoc
+#  Exit:                 0 = terminal launched, non-zero = error
 # ==========================================================
 
 if [ $# -gt 0 ]; then

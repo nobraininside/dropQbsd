@@ -46,8 +46,11 @@
 #  wrapper or its alias. Do NOT run it directly.
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/gen_fwall {openbsd|freebsd}
-#    OR
 #    Gen {openbsd|freebsd}
+#
+#    {openbsd|freebsd}  target platform
+#  Run as:               root
+#  Exit:                 0 = pf.conf written, non-zero = error
 #
 #  Note: "netbsd" is accepted but always refused (npf
 #  limitation). The supported backends are openbsd and

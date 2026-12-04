@@ -48,9 +48,13 @@
 #  Permissions: chmod 755, root:wheel
 #
 #  Usage:
-#  /opt/dropQbsd/libexec/wrapper /path/to/script [args...]
-#  OR
-#  Wrapper /path/to/script [args...]
+#    /opt/dropQbsd/libexec/wrapper SCRIPT [ARG...]
+#    Wrapper SCRIPT [ARG...]
+#
+#    SCRIPT      dropQbsd script to run (absolute path)
+#    [ARG...]    arguments passed unchanged
+#  Run as:       caller's privileges (root via run_app or cron)
+#  Exit:         exit status of SCRIPT
 # ==========================================================
 
 # --- Validate arguments ---

@@ -22,13 +22,13 @@
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
 #  Usage:
-#    Qprompt <name> [fixed-args...]
-#    Qprompt qinspect
-#    Qprompt qimport
-#    Qprompt ls
+#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/qprompt NAME [ARG...]
+#    Qprompt NAME [ARG...]
 #
-#  Prompts for ONE argument, runs '<wrapper> <script> [args...]
-#  <arg>', loops until empty input.
+#    NAME        dropQbsd command (qinspect, qimport, qcp) or system command
+#    [ARG...]    fixed arguments, given here and not asked in the prompt
+#  Run as:       any user
+#  Exit:         exit status of NAME
 # ==========================================================
 
 set -u

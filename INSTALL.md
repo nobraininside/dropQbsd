@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (semi-automatic procedure)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-11-28.
+For dropQbsd 0.4.0. Last reviewed: 2026-12-04.
 
 dropQbsd runs on **OpenBSD** (7.5+) and **FreeBSD** (14.0+).
 This file covers the **recommended path**: the semi-automatic
@@ -419,7 +419,14 @@ not `gen_fwall`.
 
 The enforcers run from cron every minute. `enforce_home` has no grace
 period; `enforce_drop` and `enforce_sync` skip files younger than
-`GRACE_MIN=2` minutes.
+`GRACE_MIN=2` minutes, so their tests need `sleep 150`. The enforcers
+create their logs at startup: an empty log is normal, and a manual run
+that changes nothing means the file was still too young or cron had
+already fixed it.
+
+The full runbook -- every branch, expected output, quarantine and
+atomic-publish cases -- is **INSTALL_MANUAL.md 9, "Verifying the
+enforcers"**. The three checks below are the short form, identical to it.
 
 enforce_home:
 
@@ -427,6 +434,8 @@ enforce_home:
 chmod 755 /home/userdoc
 /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_home
 stat -f '%Lp %Su:%Sg %N' /home/userdoc   # 700 userdoc:userdoc
+grep 'fixed mode: /home/userdoc' /var/log/dropQbsd/enforce_home.log | tail -1
+# fixed mode: /home/userdoc (was 755)
 ```
 
 enforce_drop:
@@ -438,6 +447,8 @@ chgrp drop /home/drop/t_perm.txt
 sleep 150
 /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_drop
 stat -f '%Lp %N' /home/drop/t_perm.txt   # 440
+tail -1 /var/log/dropQbsd/enforce_drop.log
+# abandoned=0 quarantined=0 perms_fixed=1
 rm -f /home/drop/t_perm.txt
 ```
 
@@ -445,16 +456,15 @@ enforce_sync:
 
 ```sh
 touch /home/userdoc/Sync/t_test.txt
+chmod 600 /home/userdoc/Sync/t_test.txt
 chown root:wheel /home/userdoc/Sync/t_test.txt
 sleep 150
 /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_sync
-stat -f '%Lp %Su:%Sg %N' /home/userdoc/Sync/t_test.txt  # 660 userdoc:userdoc
+stat -f '%Lp %Su:%Sg %N' /home/userdoc/Sync/t_test.txt   # 660 userdoc:userdoc
+tail -1 /var/log/dropQbsd/enforce_sync.log
+# fixed: 1 file, 0 dir, 1 owner/group
 rm -f /home/userdoc/Sync/t_test.txt
 ```
-
-An empty log is normal. If a manual run exits immediately, cron holds
-the lock: wait for `/var/run/enforce_drop.lock` or
-`/var/run/enforce_sync.lock` to disappear and retry.
 
 ### 3.5 Qsite
 
@@ -505,25 +515,17 @@ installed and that `~/.xbindkeysrc` exists in `/home/$CONDUCTOR_USER`.
 
 ### 4.2 Enforcers
 
+The log files exist from install; an idle enforcer leaves its log empty.
+
 ```sh
 tail -f /var/log/dropQbsd/enforce_drop.log
 tail -f /var/log/dropQbsd/enforce_home.log
 tail -f /var/log/dropQbsd/enforce_sync.log
 ```
 
-The enforcers skip files younger than GRACE_MIN=2 minutes.
-
-enforce_home: no grace period; chmod 755 /home/userdoc, run EnHome,
-expect 700 userdoc:userdoc.
-
-enforce_drop: create /home/drop/t_perm.txt 0600 group drop, wait 150
-seconds, run Endrop, expect 0440.
-
-enforce_sync: create /home/userdoc/Sync/t_test.txt owned root:wheel,
-wait 150 seconds, run Ensync, expect 660 userdoc:userdoc.
-
-An empty log is normal; the enforcer logs only when it acts.
-If a run exits immediately, cron holds the lock; wait and retry.
+The enforcement tests are in 3.4. The complete runbook, including the
+quarantine and atomic-publish branches and the expected output of every
+command, is **INSTALL_MANUAL.md 9, "Verifying the enforcers"**.
 
 ### 4.3 PF tables
 

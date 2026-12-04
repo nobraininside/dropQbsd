@@ -24,15 +24,22 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_drop
-#    OR
 #    Endrop
+#
+#  Run as:       root (cron, every minute)
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 LOCKDIR="/var/run/enforce_drop.lock"
 LOCK_TTL=900 # seconds. Used only for locks without a pid file.
 LOG_FILE="/var/log/dropQbsd/enforce_drop.log"
+
+# Create the log on the first cycle: an idle enforcer writes nothing,
+# but the file must exist so tail and the post-install checks work.
+[ -f "$LOG_FILE" ] || { : >> "$LOG_FILE"; chmod 640 "$LOG_FILE"; }
 
 #-----------------------------------------------------------------------------
 # LOG FUNCTION
@@ -159,15 +166,17 @@ CYCLE_FILES=0
 # 1. MAIN SANITIZATION LOOP
 #-----------------------------------------------------------------------------
 for item in * .*; do
-    # Skip: dot entries ('.' / '..'), the quarantine dir, export
-    # dirs, and qcp/qmv staging dirs (private, still in use --
-    # changing their permissions would break the pending mv;
-    # abandoned ones are collected below by age).
     case "$item" in
-        .|..|_quarantine) continue ;;
-        *_export) continue ;;
-        .staging.*) continue ;;
-    esac 
+    .|..|_quarantine) continue ;;
+    *_export) continue ;;
+    esac
+
+    # qcp/qmv staging is a private, short-lived DIRECTORY: its
+    # permissions must not change during a copy. A FILE with this
+    # name is not staging; police it like any other file.
+    if [ -d "$item" ] && [ ! -L "$item" ]; then
+        case "$item" in .staging.*) continue ;; esac
+    fi
 
     #---------------------------------------------------------------------
     # 1a. GRACE PERIOD -- skip files younger than GRACE_MIN

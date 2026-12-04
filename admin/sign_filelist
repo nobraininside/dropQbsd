@@ -37,12 +37,10 @@
 #
 #  Usage:
 #    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/admin/sign_filelist
-#    OR
 #    Sign
 #
-#  Exit codes:
-#    0  signature written
-#    1  setup or signing error
+#  Run as:       root
+#  Exit:         0 = signature written, 1 = setup or signing error
 # ==========================================================
 
 FILELIST="/etc/dropQbsd/filelist"

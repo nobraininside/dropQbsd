@@ -27,9 +27,12 @@
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
 #  Usage:
-#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/xterm_conductor [command [args...]]
-#    OR
-#    Xtconductor [command [args...]]
+#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/xterm_conductor [COMMAND [ARG...]]
+#    Xtconductor [COMMAND [ARG...]]
+#
+#    [COMMAND [ARG...]]  command to run inside the terminal (default: shell)
+#  Run as:               conductor
+#  Exit:                 0 = terminal launched, non-zero = error
 # ==========================================================
 
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/X11R6/bin:/usr/local/bin:/usr/local/sbin

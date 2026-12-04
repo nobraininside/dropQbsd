@@ -37,10 +37,13 @@
 #
 #  IMPORTANT: This script MUST be executed via the dropQbsd
 #  wrapper or its alias. Do NOT run it directly.
+#
 #  Usage:
-#  /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_home
-#  OR
-#  Enhome
+#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/libexec/enforce_home
+#    Enhome
+#
+#  Run as:       root (cron, every minute)
+#  Exit:         0 = success, non-zero = error
 # ==========================================================
 
 LOG="/var/log/dropQbsd/enforce_home.log"

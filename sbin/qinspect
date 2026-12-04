@@ -1,70 +1,76 @@
 # ==========================================================
-#  dropQbsd -- qinspect
+# dropQbsd -- qinspect
 #
-#  Inspect a file in the drop zone WITHOUT importing it.
+# Inspect a file in the drop zone WITHOUT importing it.
 #
-#  Safe by construction: it reads metadata, type, hash and
-#  (for text) a truncated preview; for archives it lists the
-#  contents. It NEVER executes, extracts, or opens the file
-#  in an application that could run code.
+# Safe by construction: it reads metadata, type, hash and
+# (for text) a truncated preview; for archives it lists the
+# contents. It NEVER executes, extracts, or opens the file
+# in an application that could run code.
 #
-#  It gives two verdicts: CONTENT (LOW/MEDIUM/HIGH, based on type and
-#  contents) and TRANSIT (OK/WARN/BLOCK, from enforce_drop's rules:
-#  mtime, GID, mode). The final verdict is IMPORT / IMPORT WITH CAUTION
-#  / DO NOT IMPORT.
+# It gives two verdicts: CONTENT (LOW/MEDIUM/HIGH, based on type and
+# contents) and TRANSIT (OK/WARN/BLOCK, from enforce_drop's rules:
+# mtime, GID, mode). The final verdict is IMPORT / IMPORT WITH CAUTION
+# / DO NOT IMPORT.
 #
-#  Exit code: 0 = import, 1 = caution, 2 = do not import.
+# Path: /opt/dropQbsd/sbin/qinspect
+# Permissions: chmod 755, root:wheel
 #
-#  Path: /opt/dropQbsd/sbin/qinspect
-#  Permissions: chmod 755, root:wheel
+# IMPORTANT: This script MUST be executed via the dropQbsd
+# wrapper or its alias. Do NOT run it directly.
 #
-#  IMPORTANT: This script MUST be executed via the dropQbsd
-#  wrapper or its alias. Do NOT run it directly.
-#  Usage:
-#    /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/qinspect <file>
-#    OR
-#    Qinspect <file>
+# Usage:
+#   /opt/dropQbsd/libexec/wrapper /opt/dropQbsd/sbin/qinspect FILE
+#   Qinspect FILE
 #
-#  The file may be a bare name (looked up in /home/drop, like
-#  qcp/qmv/qimport) or a path inside the drop zone
-#  (/home/drop/...). Nothing outside the drop zone is inspected.
-#
-#  Exit code: 0 = LOW, 1 = MEDIUM, 2 = HIGH (scriptable).
+#   FILE        bare name in /home/drop, or a path inside it
+# Run as:       any domain user
+# Exit:         0 = IMPORT, 1 = IMPORT WITH CAUTION,
+#               2 = DO NOT IMPORT, 3 = error
 # ==========================================================
 
 set -u
 
 DROP_ROOT="/home/drop"
 
-[ $# -eq 1 ] || { echo "Usage: Qinspect <file>" >&2; exit 1; }
+[ $# -eq 1 ] || { echo "Usage: Qinspect FILE" >&2; exit 3; }
 FILE="$1"
 
-# --- Resolve the path. A bare name is looked up in the drop zone root;
-#     a path must be inside the drop zone. No readlink -f (not available
-#     on OpenBSD): plain path logic.
-case "$FILE" in
-    /*)
-        ABSFILE="$FILE"
-        case "$ABSFILE" in
-            "$DROP_ROOT"/*) : ;;
-            *)
-                echo "ERROR: file is outside the drop zone: $ABSFILE" >&2
-                exit 1
-                ;;
-        esac
-        ;;
-    *)
-        ABSFILE="$DROP_ROOT/$FILE"
-        ;;
+# Refuse '..' components before any prefix check: the textual case
+# alone would accept /home/drop/../etc/passwd.
+case "/$FILE/" in
+    */../*) echo "ERROR: path contains '..': $FILE" >&2; exit 3 ;;
 esac
 
-[ -f "$ABSFILE" ] || { echo "ERROR: not a regular file: $ABSFILE" >&2; exit 1; }
+# --- Resolve the path. A bare name is looked up in the drop zone root;
+# a path must be inside the drop zone. No readlink -f (not available
+# on OpenBSD): plain path logic.
+case "$FILE" in
+/*)
+    ABSFILE="$FILE"
+    case "$ABSFILE" in
+    "$DROP_ROOT"/*) : ;;
+    *)
+        echo "ERROR: file is outside the drop zone: $ABSFILE" >&2
+        exit 3
+        ;;
+    esac
+    ;;
+*)
+    ABSFILE="$DROP_ROOT/$FILE"
+    ;;
+esac
+
+[ -L "$ABSFILE" ] && { echo "ERROR: refusing symlink: $ABSFILE" >&2; exit 3; }
+[ -f "$ABSFILE" ] || { echo "ERROR: not a regular file: $ABSFILE" >&2; exit 3; }
 
 # ----------------------------------------------------------------------
 # RISK: LOW (green) / MEDIUM (yellow) / HIGH (red)
 # ----------------------------------------------------------------------
+
 RISK="LOW"
 RISK_NOTES=""
+
 note_risk() {
     case "$RISK:$1" in
     LOW:MEDIUM) RISK="MEDIUM"; RISK_NOTES="$2" ;;
@@ -79,7 +85,6 @@ MODE="$(stat -f '%Mp%Lp' "$ABSFILE")"
 SIZE="$(stat -f '%z' "$ABSFILE")"
 FTYPE="$(file -b "$ABSFILE")"
 HASH="$(sha256 -q "$ABSFILE" 2>/dev/null || sha256sum "$ABSFILE" 2>/dev/null | cut -d' ' -f1)"
-
 FILE_GID="$(stat -f '%g' "$ABSFILE" 2>/dev/null)"
 FILE_UID="$(stat -f '%u' "$ABSFILE" 2>/dev/null)"
 FILE_MTIME="$(stat -f '%m' "$ABSFILE" 2>/dev/null)"
@@ -95,6 +100,7 @@ else
 fi
 
 # --- Content risk signals ---
+
 # 1. Executable / script / ELF -> HIGH
 case "$FTYPE" in
 *executable*|*ELF*|*shell\ script*|*script\ text*|*Java\ archive*|*shared\ object*)
@@ -150,7 +156,6 @@ ABANDON_MIN=30
 TRANSIT="OK"
 TRANSIT_NOTES=""
 AGE=$(( $(date +%s) - ${FILE_MTIME:-0} ))
-
 if [ -n "$FILE_MTIME" ] && [ "$AGE" -gt $((ABANDON_MIN * 60)) ]; then
     TRANSIT="BLOCK"
     TRANSIT_NOTES="stale ($((AGE / 60))m old, limit ${ABANDON_MIN}m); enforce_drop will delete it as abandoned"
@@ -172,9 +177,9 @@ echo "Type: $FTYPE"
 echo "SHA256: $HASH"
 echo ""
 echo "=== Transit (enforce_drop) ==="
-echo "GID:    $GROUP (expected drop)"
-echo "Mode:   $MODE (expected 0440)"
-echo "Age:    $((AGE / 60))m (limit ${ABANDON_MIN}m)"
+echo "GID: $GROUP (expected drop)"
+echo "Mode: $MODE (expected 0440)"
+echo "Age: $((AGE / 60))m (limit ${ABANDON_MIN}m)"
 echo "TRANSIT: $TRANSIT${TRANSIT_NOTES:+ -- $TRANSIT_NOTES}"
 echo ""
 
@@ -184,9 +189,9 @@ case "$FTYPE" in
     echo "Archive contents (list only, not extracted):"
     if command -v tar >/dev/null 2>&1; then
         tar -tzf "$ABSFILE" 2>/dev/null | head -30 | sed 's/^/ /'
-        echo " (list truncated to 30 entries)"
+        echo "  (list truncated to 30 entries)"
     else
-        echo " (tar not available; cannot list)"
+        echo "  (tar not available; cannot list)"
     fi
     echo ""
     ;;
@@ -204,9 +209,9 @@ esac
 # --- Verdict ---
 echo "=== Verdict ==="
 case "$RISK" in
-LOW)    echo "CONTENT: LOW -- not executable, not an archive, type matches." ;;
+LOW) echo "CONTENT: LOW -- not executable, not an archive, type matches." ;;
 MEDIUM) echo "CONTENT: MEDIUM -- inspect carefully. $RISK_NOTES" ;;
-HIGH)   echo "CONTENT: HIGH -- do not import unless certain. $RISK_NOTES" ;;
+HIGH) echo "CONTENT: HIGH -- do not import unless certain. $RISK_NOTES" ;;
 esac
 echo "TRANSIT: $TRANSIT${TRANSIT_NOTES:+ -- $TRANSIT_NOTES}"
 echo ""
