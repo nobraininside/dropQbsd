@@ -1,10 +1,9 @@
 # dropQbsd
 
 ```
-     __  +---+  __
-       \_| Q |_/
-         +---+
-       dropQbsd
+__     +---+     __
+  \drop| Q |bsd>/ 
+       +---+ 
 ```
 
 **Compartmentalization without virtualization -- on the BSD family.**
