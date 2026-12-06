@@ -14,7 +14,7 @@
 #  so the columns cannot drift. The snapshot is published
 #  atomically into /var/run/dropQbsd/ (root:drop 0640, never
 #  /tmp), guarded by an atomic mkdir lock with an age TTL, and
-#  expires after SNAPSHOT_MAX_AGE.
+#  expires after SNAPSHOT_MAX_AGE (enforced by qcontrol, not here).
 #
 #  Portable: df -k (not -m), memory filesystems matched as
 #  mfs:* (OpenBSD) or tmpfs (FreeBSD), devfs/fdescfs filtered.
@@ -35,7 +35,6 @@
 SNAPSHOT_DIR="/var/run/dropQbsd"
 SNAPSHOT_FILE="$SNAPSHOT_DIR/qcontrol_snapshot"
 SNAPSHOT_TMP="$SNAPSHOT_DIR/.snapshot.$$"
-SNAPSHOT_MAX_AGE=300
 LOG_DIR="/var/log/dropQbsd"
 
 # --- Layout constants (single source of truth) ---

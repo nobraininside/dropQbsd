@@ -145,7 +145,7 @@ fi
 
 # -- Parse sites.conf ----------------------------------------
 cache_sites() {
-    > "$PASS_CACHE"
+    : > "$PASS_CACHE"
     while IFS='|' read -r label url id_entry pass_entry; do
         # Trim whitespace first, then filter.
         label=$(echo "$label" | sed 's/^ *//;s/ *$//')

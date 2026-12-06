@@ -214,7 +214,6 @@ for item in * .*; do
     fi
 
     if [ "$FILE_GID" -ne "$DROP_GID" ] && [ "$FILE_UID" -ne 0 ]; then
-        TS=$(date +%s)
         QUAR_NAME="${item}_$$"
 
         mv "$item" "$QUARANTINE_DIR/$QUAR_NAME"

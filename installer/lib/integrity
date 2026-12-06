@@ -44,7 +44,7 @@ setup_integrity() {
     fi
 
     printf "Configure script integrity with signify? (yes/no): "
-    read answer || answer=no
+    read -r answer || answer=no
     case "$answer" in
         [Yy]*) : ;;
         *)
@@ -82,7 +82,7 @@ setup_integrity() {
     if [ -f "$sec" ]; then
         warn "private key already exists: $sec"
         printf "Regenerate the key pair? This invalidates the current signature. (yes/no): "
-        read answer || answer=no
+        read -r answer || answer=no
         case "$answer" in
             [Yy]*)
                 # Remove BOTH halves and the detached signature.

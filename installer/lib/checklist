@@ -365,7 +365,7 @@ check_optional_packages() {
 
     echo ""
     info "optional packages (install through the dropQbsd window for full features)"
-    os="$(printf '%s' "$OS" | tr 'A-Z' 'a-z')"
+    os="$(printf '%s' "$OS" | tr '[:upper:]' '[:lower:]')"
     MISSING_PACKAGES=""
 
     while read -r platform pkg binary; do
@@ -375,7 +375,7 @@ check_optional_packages() {
         esac
 
         # Platform filter (case-insensitive): all, or this OS.
-        plat="$(printf '%s' "$platform" | tr 'A-Z' 'a-z')"
+        plat="$(printf '%s' "$platform" | tr '[:upper:]' '[:lower:]')"
         case "$plat" in
         all|"$os") ;;
         *) continue ;;

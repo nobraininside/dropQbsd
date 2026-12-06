@@ -480,8 +480,11 @@ print_update_notes() {
     echo ""
 
     # --- General warning summary ---
-    printf "${YELLOW}Note: $WARN_COUNT %s warning(s) were emitted during this "
-    printf "update -- review them above before relying on the result.${NC}\n" 
+    # One printf, no variable inside the format string: $WARN_COUNT is an
+    # argument, not part of the format. The previous version passed it
+    # through a %s that had no matching argument.
+    printf '%sNote: %s warning(s) were emitted during this update -- review them above before relying on the result.%s\n' \
+        "$YELLOW" "$WARN_COUNT" "$NC"
     echo ""
 
     echo "To restore a file:"

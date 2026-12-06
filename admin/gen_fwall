@@ -77,32 +77,6 @@ KEY_ACCOUNT=""
 #  No local.conf key: the mapping lives entirely in the GECOS.
 # ------------------------------------------------------------------
 
-# user_for_gecos: find the account whose GECOS field contains the
-# marker (literal match via index()). /etc/passwd maps role -> name.
-user_for_gecos() {
-    typeset marker="$1"
-    getent passwd | awk -F: -v m="$marker" 'index($5, m) > 0 {print $1; exit}'
-}
-
-# role_from_gecos: derive the policy key (domains.conf section name)
-# from the GECOS marker. Convention: "dropQbsd_<role>".
-role_from_gecos() {
-    typeset marker="$1"
-    printf '%s' "${marker#dropQbsd_}"
-}
-
-# account_for_key: resolve the account name for a policy key.
-# Reads the KEY_ACCOUNT list built by load_schema ("key:account").
-account_for_key() {
-    typeset key="$1" pair
-    for pair in $KEY_ACCOUNT; do
-        case "$pair" in
-            "${key}:"*) printf '%s' "${pair#${key}:}"; return 0 ;;
-        esac
-    done
-    return 1
-}
-
 die() {
     echo "ERROR: $*" >&2
     exit 1
@@ -372,7 +346,7 @@ account_for_key() {
     typeset key="$1" pair
     for pair in $KEY_ACCOUNT; do
         case "$pair" in
-            "${key}:"*) printf '%s' "${pair#${key}:}"; return 0 ;;
+            "${key}:"*) printf '%s' "${pair#"${key}":}"; return 0 ;;
         esac
     done
     return 1

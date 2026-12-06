@@ -273,7 +273,7 @@ do_root_auth() {
 
     printf '\n'
     printf '%b  Press ENTER to return to panel...%b' "$C_DIM" "$C_RESET"
-    read dummy
+    read -r dummy
 
     load_snapshot
     tput civis 2>/dev/null
