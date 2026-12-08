@@ -102,7 +102,7 @@ fi
 BUSY=$(pgrep -x "$LOCK_PROC")
 [ -z "$BUSY" ] && BUSY=$(pgrep -x pkg 2>/dev/null)
 if [ -n "$BUSY" ]; then
-    echo "Another update/package operation is running (pid: $(echo $BUSY | tr '\n' ' '))." >&2
+    echo "Another update/package operation is running (pid: $(echo "$BUSY" | tr '\n' ' '))." >&2
     echo "Kill it or wait, then retry." >&2
     exit 3
 fi
@@ -173,6 +173,7 @@ log "=============================================="
 #-----------------------------------------------------------------------------
 # CLEANUP -- idempotent, runs on signals AND on exit
 #-----------------------------------------------------------------------------
+# shellcheck disable=SC2329
 cleanup() {
     [ "$CLEANED" -eq 1 ] && return
     CLEANED=1
@@ -306,4 +307,4 @@ done
 log "Full log: $LOGFILE"
 log "----------------------------------------------"
 
-exit $RC_WORST
+exit "$RC_WORST"

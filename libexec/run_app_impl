@@ -449,6 +449,7 @@ mount_tmpfs() {
 # from mktemp and must match the expected shape: the prefix plus exactly
 # six characters, no slashes. A plain prefix match would accept
 # /tmp/runtime.x/../../etc.
+# shellcheck disable=SC2329
 cleanup() {
     case "$RUNDIR" in
         /tmp/runtime.??????|/tmp/disposable.??????) ;;
@@ -571,6 +572,7 @@ fi
 #
 # su processes options only BEFORE the login name. The -c below is the
 # shell's -c, not su's (su's -c selects a login class). Do not move it.
+# shellcheck disable=SC2016
 su -l "$TARGET_USER" -c '
 export DISPLAY="$1"
 export XAUTHORITY="$2"

@@ -55,7 +55,9 @@ export HOME
 PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export PATH
 
+# shellcheck source=/dev/null
 [ -f /etc/dropQbsd/profile ] && . /etc/dropQbsd/profile
+# shellcheck source=/dev/null
 [ -f "$HOME/.xprofile" ] && . "$HOME/.xprofile"
 
 # Apply the X11 keyboard layout configured in [keyboard] layout.

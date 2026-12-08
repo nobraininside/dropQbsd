@@ -62,6 +62,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # module can rely on them regardless of order.
 for mod in common detect version backup users dirs files compile \
            logins firewall integrity examples cron checklist; do
+    # shellcheck source=/dev/null
     . "${SCRIPT_DIR}/lib/${mod}"
 done
 
@@ -83,6 +84,7 @@ fi
 # sourcing time, before this block re-resolves the account; when the
 # two differ (a collision under --dry-run) the plan would name the
 # wrong account.
+# shellcheck disable=SC2034
 USER_LIST="$CONDUCTOR_USER userdoc usermail userweb"
 
 check_root

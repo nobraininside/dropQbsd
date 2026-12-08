@@ -88,7 +88,7 @@ else
     FILE_DROP="/home/drop/$INPUT"
 fi
 
-FILE_DROP=$(realpath "$FILE_DROP" 2>/dev/null) || FILE_DROP="$FILE_DROP"
+FILE_DROP=$(realpath "$FILE_DROP" 2>/dev/null || printf '%s' "$FILE_DROP")
 
 #-----------------------------------------------------------------------------
 # VALIDATE SOURCE IS INSIDE /home/drop

@@ -57,6 +57,7 @@
 #  freebsd only.
 # ==========================================================
 
+# shellcheck disable=SC2001
 POLICY_DIR="/etc/dropQbsd"
 DOMAINS_CONF="$POLICY_DIR/domains.conf"
 LOCAL_CONF="$POLICY_DIR/local.conf"
@@ -130,7 +131,7 @@ load_schema() {
 }
 
 parse_ini() {
-    typeset FILE SECTION LINENO line KEY VALUE SEC EXISTING
+    typeset FILE SECTION LINENO line KEY VALUE EXISTING
     FILE="$1"
     [ -f "$FILE" ] || die "file not found: $FILE"
 
@@ -382,7 +383,7 @@ emit_domain() {
 }
 
 emit_rules() {
-    typeset KEY ACCOUNT RULES DIRECTION IFACE RULE PROTO REST PORTSPEC TARGET KEYS K PORTS RPROTO RPORT RTARGET FOUND EX FROM_CLAUSE USER_CLAUSE PORT_CLAUSE FLAGS
+    typeset KEY ACCOUNT RULES DIRECTION IFACE RULE PROTO REST TARGET KEYS K PORTS RPROTO RPORT RTARGET FOUND EX FROM_CLAUSE USER_CLAUSE PORT_CLAUSE FLAGS
     KEY="$1"          # policy key (unused here except if needed; kept for clarity)
     ACCOUNT="$2"      # account name for "user $ACCOUNT"
     RULES="$3"

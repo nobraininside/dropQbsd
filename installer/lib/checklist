@@ -112,6 +112,7 @@ final_checklist() {
         "dropQbsd.desktop session entry present"
     check_soft "grep -q '^CONDUCTOR_USER=' '${ETC_DIR}/profile'" \
         "profile defines CONDUCTOR_USER"
+    # shellcheck source=/dev/null
     . "${ETC_DIR}/profile" >/dev/null 2>&1 || true
     _wm="${DROPQBSD_WM:-startxfce4}"
     if command -v "$_wm" >/dev/null 2>&1; then
@@ -232,6 +233,7 @@ update_checklist() {
         "dropQbsd.desktop session entry present"
     check_soft "grep -q '^CONDUCTOR_USER=' '${ETC_DIR}/profile'" \
         "profile defines CONDUCTOR_USER"
+    # shellcheck source=/dev/null
     . "${ETC_DIR}/profile" >/dev/null 2>&1 || true
     _wm="${DROPQBSD_WM:-startxfce4}"
     if command -v "$_wm" >/dev/null 2>&1; then
@@ -511,6 +513,7 @@ print_manual_steps() {
     echo "    The window manager is set in /etc/dropQbsd/local.conf:"
     echo "      [session]"
     # Print the WM actually configured, not a hardcoded example.
+    # shellcheck source=/dev/null
     . "${ETC_DIR}/profile" >/dev/null 2>&1 || true
     printf '      wm = %s\n' "${DROPQBSD_WM:-startxfce4}"
     echo "    Check: command -v ${DROPQBSD_WM:-startxfce4}"

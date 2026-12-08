@@ -59,12 +59,14 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 for mod in common detect version ownership preserve replace merge \
            migrate users dirs files compile logins firewall \
            integrity examples cron checklist; do
+    # shellcheck source=/dev/null
     . "${SCRIPT_DIR}/lib/${mod}"
 done
 
 # Write to a separate log: common defaults LOG_FILE to
 # install.log, which belongs to install.sh. The updater must
 # not append to the installer's log.
+# shellcheck disable=SC2034
 LOG_FILE="${LOG_DIR}/update.log"
 
 parse_args_update "$@"
@@ -74,8 +76,10 @@ parse_args_update "$@"
 # marker (rename-proof). A collision with a foreign 'conductor' account
 # cannot occur here: the marker identifies the real conductor.
 if [ "$DRY_RUN" = "true" ]; then
+    # If resolution fails, the plan gets a single token: USER_LIST is
+    # word-split. Full message: set CONDUCTOR_USER=<name> and re-run.
     CONDUCTOR_USER="$(resolve_conductor_name 2>/dev/null)" \
-        || CONDUCTOR_USER="<CONFLICT: set CONDUCTOR_USER=<name>>"
+        || CONDUCTOR_USER="<CONFLICT>"
 else
     CONDUCTOR_USER="$(resolve_conductor_name)" || exit 1
 fi
@@ -84,6 +88,7 @@ fi
 # sourcing time, before this block re-resolves the account; when the
 # two differ (a collision under --dry-run) the plan would name the
 # wrong account.
+# shellcheck disable=SC2034
 USER_LIST="$CONDUCTOR_USER userdoc usermail userweb"
 
 check_root

@@ -46,38 +46,11 @@ OPERATOR_DIRS="
 /home/drop
 "
 
-# PROJECT-OWNED: files the project ships and the updater
-# replaces when they change.
-PROJECT_FILES="
-${ETC_DIR}/domains.conf
-${ETC_DIR}/schema
-${ETC_DIR}/kshrc
-${ETC_DIR}/profile
-${ETC_DIR}/alias
-${ETC_DIR}/filelist
-${ETC_DIR}/conductor.conf
-${DOAS_CONF}
-"
-# doas.conf is project-owned and lives outside ETC_DIR because that
-# is its canonical location. It is replaced (with a backup) like
-# the other project files: the shipped policy is 'permit nopass root'
-# and nothing else. If you need doas rules of your own, keep them
-# outside this file or re-add them from the backup after an update.
-
-# PROJECT-OWNED directories: whole trees copied from the repo.
-PROJECT_DIRS="
-${INSTALL_DIR}/admin
-${INSTALL_DIR}/bin
-${INSTALL_DIR}/libexec
-${INSTALL_DIR}/sbin
-${INSTALL_DIR}/src
-${INSTALL_DIR}/templates
-${INSTALL_DIR}/examples
-"
-
 # MERGED: files where new content is appended and existing
 # content is preserved. The append is marker-based (the
 # installer's append_once), so it is idempotent.
+# Read by preserve:
+# shellcheck disable=SC2034
 MERGED_FILES="
 /etc/login.conf
 /etc/newsyslog.conf

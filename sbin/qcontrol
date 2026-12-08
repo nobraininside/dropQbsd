@@ -92,7 +92,7 @@ sigwinch_handler() {
     clear
     render
 }
-trap sigwinch_handler 28
+trap sigwinch_handler WINCH
 
 now_epoch() { date +%s; }
 
@@ -273,8 +273,11 @@ do_root_auth() {
 
     printf '\n'
     printf '%b  Press ENTER to return to panel...%b' "$C_DIM" "$C_RESET"
+    
+    # read needs a sink variable; the value is intentionally discarded.
+    # shellcheck disable=SC2034
     read -r dummy
-
+    # shellcheck disable=SC2034
     load_snapshot
     tput civis 2>/dev/null
     stty raw -echo min 0 time $(( REFRESH_INTERVAL * 10 )) 2>/dev/null

@@ -125,6 +125,7 @@ find_owner() {
     case "$wm_class" in
         "xfe"|"Xfe"|"Thunar"|"thunar")
             for domain in userweb usermail userdoc; do
+                # shellcheck disable=SC2009
                 if ps "$ps_flag" "$domain" -o comm= 2>/dev/null | grep -qi "$wm_class"; then
                     echo "$domain"; return
                 fi

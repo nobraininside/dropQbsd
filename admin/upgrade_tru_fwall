@@ -122,7 +122,7 @@ fi
 #-----------------------------------------------------------------------------
 BUSY=$(pgrep -x "$LOCK_PROC")
 if [ -n "$BUSY" ]; then
-    echo "Another $LOCK_PROC instance is running (pid: $(echo $BUSY | tr '\n' ' '))." >&2
+    echo "Another $LOCK_PROC instance is running (pid: $(echo "$BUSY" | tr '\n' ' '))." >&2
     echo "Kill it or wait, then retry." >&2
     exit 3
 fi
@@ -194,6 +194,7 @@ log "=== upgrade_tru_fwall starting ($OS) ==="
 # normally never runs there; everywhere else it guarantees the strict
 # ruleset is restored even on abnormal exits.
 #-----------------------------------------------------------------------------
+# shellcheck disable=SC2329
 cleanup() {
     [ "$CLEANED" -eq 1 ] && return
     CLEANED=1
@@ -219,7 +220,8 @@ grant_dns
 # Run interactively (NOT inside $()): freebsd-update upgrade asks
 # release decisions a human must make, and sysupgrade inherits the tty.
 log "Running: $UPGRADE_CMD $UPGRADE_ARGS $UPGRADE_NOTE"
-$UPGRADE_CMD $UPGRADE_ARGS
+# shellcheck disable=SC2086
+"$UPGRADE_CMD" $UPGRADE_ARGS
 RC=$?
 
 revoke_dns

@@ -10,6 +10,8 @@
 # Domain color scheme (see INSTALL_MANUAL.md, color scheme convention)
 textbackground=DarkBlue
 textforeground=Gray100
+textselbackground=Cyan3
+textselforeground=Black
 textcursor=White
 
 [SETTINGS]

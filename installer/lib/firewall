@@ -128,6 +128,8 @@ setup_firewall() {
         warn "FIREWALL NOT APPLIED: local.conf failed validation."
         warn " Fix /etc/dropQbsd/local.conf (compare with local.conf.example)"
         warn " then run: Gen $FW_BACKEND"
+        # Read by the checklists:
+        # shellcheck disable=SC2034
         FIREWALL_PENDING=1
         return 0
     fi
@@ -187,6 +189,8 @@ setup_firewall() {
         warn "FIREWALL NOT APPLIED: pfctl -nf rejected the ruleset."
         warn " This is a dropQbsd bug or a malformed local.conf."
         warn " Fix /etc/dropQbsd/local.conf and run: Gen $FW_BACKEND"
+        # Read by the checklists:
+        # shellcheck disable=SC2034
         FIREWALL_PENDING=1
         return 0
     fi

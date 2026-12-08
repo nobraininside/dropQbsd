@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (semi-automatic procedure)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-12-04.
+For dropQbsd 0.4.0. Last reviewed: 2026-12-08.
 
 dropQbsd runs on **OpenBSD** (7.5+) and **FreeBSD** (14.0+).
 This file covers the **recommended path**: the semi-automatic
@@ -146,7 +146,7 @@ key pair?*. It **does** overwrite per-user configuration -- `~/.exrc`,
 paths are treated differently: the Xfe seeds (`~/.config/xfe/xferc`, `xfwrc`)
 are copied once and only if absent, and `~/.gtkrc-2.0` plus the conductor's
 `~/.xbindkeysrc` are created if absent and never overwritten. See
-INSTALL_MANUAL.md 10.1.
+[INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.1.
 
 The installer writes `/opt/dropQbsd/VERSION` and installs
 `/usr/local/share/xsessions/dropQbsd.desktop` and
@@ -203,7 +203,7 @@ In order:
     which seeds `/usr/local/share/xsessions/dropQbsd.desktop`
     (Exec=wrapper session).
 5.  **Desktop integration** -- installs the per-domain working
-    environment from [INSTALL_MANUAL.md 10.1-10.6](INSTALL_MANUAL.md):
+    environment from [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.1-10.6:
     mc skins and user menu (F2: qcp/qmv/qimport), nnn plugins,
     vi config, and the GTK theme. The independent utilities
     (10.7-10.15 -- control panel, domain indicator, conductor menu
@@ -286,7 +286,7 @@ chmod 600 /root/dropQbsd.sec
 This creates an **encrypted** key pair (passphrase) -- the
 recommended option. For the offline-key alternative (no
 passphrase, key kept on removable media), see
-[INSTALL_MANUAL.md 10.8](INSTALL_MANUAL.md). Then install the
+[INSTALL_MANUAL.md](INSTALL_MANUAL.md) section 10.8. Then install the
 filelist, sign the manifest, and verify it worked:
 
 ```sh
@@ -425,8 +425,9 @@ that changes nothing means the file was still too young or cron had
 already fixed it.
 
 The full runbook -- every branch, expected output, quarantine and
-atomic-publish cases -- is **INSTALL_MANUAL.md 9, "Verifying the
-enforcers"**. The three checks below are the short form, identical to it.
+atomic-publish cases -- is **[INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 9,
+"Verifying the enforcers"**. The three checks below are the short form, identical
+to it.
 
 enforce_home:
 
@@ -525,7 +526,8 @@ tail -f /var/log/dropQbsd/enforce_sync.log
 
 The enforcement tests are in 3.4. The complete runbook, including the
 quarantine and atomic-publish branches and the expected output of every
-command, is **INSTALL_MANUAL.md 9, "Verifying the enforcers"**.
+command, is **[INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 9,
+"Verifying the enforcers"**.
 
 ### 4.3 PF tables
 
@@ -634,7 +636,7 @@ Verify
 ```
 
 The `-e` flag creates an **encrypted** key (recommended); for an
-offline key, see [INSTALL_MANUAL.md §10.8](INSTALL_MANUAL.md).
+offline key, see [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.8].
 
 `signify -G -e` asks for the passphrase twice (set and confirm), and
 `Sign` asks for it once. `Verify` and the `verify_integrity` cron job
@@ -699,8 +701,8 @@ anything, it checks that every domain account carries its dropQbsd
 role marker. If a marker is missing -- a foreign account, or a
 pre-marker installation that was never migrated -- the updater
 refuses to run. On a pre-marker system, run the migration once
-first (see INSTALL_MANUAL.md 1, "Marking an existing dropQbsd
-system"), or re-run the installer.
+first (see [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 1,
+"Marking an existing dropQbsd system"), or re-run the installer.
 
 The updater records /opt/dropQbsd/VERSION. It seeds 
 `/usr/local/share/xsessions/dropQbsd.desktop` if absent and

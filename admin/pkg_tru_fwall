@@ -98,7 +98,7 @@ fi
 #-----------------------------------------------------------------------------
 BUSY=$(pgrep -x "$LOCK_PROC")
 if [ -n "$BUSY" ]; then
-    echo "Another package operation is running (pid: $(echo $BUSY | tr '\n' ' '))." >&2
+    echo "Another package operation is running (pid: $(echo "$BUSY" | tr '\n' ' '))." >&2
     echo "Kill it or wait, then retry." >&2
     exit 3
 fi
@@ -168,6 +168,7 @@ revoke_dns() {
 #-----------------------------------------------------------------------------
 # CLEANUP -- idempotent, runs on signals AND on exit
 #-----------------------------------------------------------------------------
+# shellcheck disable=SC2329
 cleanup() {
     [ "$CLEANED" -eq 1 ] && return
     CLEANED=1
@@ -206,17 +207,19 @@ run_pkg() {
 
 if [ "$1" = "-u" ]; then
     log "Running: $PKG_CMD $PKG_UPGRADE"
+    # shellcheck disable=SC2086
     run_pkg "$PKG_CMD" $PKG_UPGRADE
 else
     log "Running: $PKG_CMD $PKG_INSTALL $*"
+    # shellcheck disable=SC2086
     run_pkg "$PKG_CMD" $PKG_INSTALL "$@"
 fi
 
 revoke_dns
 
-if [ $RC -eq 0 ]; then
+if [ "$RC" -eq 0 ]; then
     log "$PKG_CMD completed successfully."
-elif [ "$OS" = "OpenBSD" ] && [ $RC -eq 1 ] && echo "$OUT" | grep -q "Couldn't find updates for"; then
+elif [ "$OS" = "OpenBSD" ] && [ "$RC" -eq 1 ] && echo "$OUT" | grep -q "Couldn't find updates for"; then
     log "$PKG_CMD: some packages have no update (not a failure)."
     RC=0
 else
@@ -224,4 +227,4 @@ else
 fi
 
 log "=== pkg_tru_fwall finished ==="
-exit $RC
+exit "$RC"

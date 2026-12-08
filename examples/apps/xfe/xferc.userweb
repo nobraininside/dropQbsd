@@ -19,3 +19,5 @@ videoplayer=vlc
 listforecolor=Gray100
 highlightcolor=DarkBlue
 listbackcolor=DarkBlue
+selbackcolor=Cyan3
+selforecolor=Black

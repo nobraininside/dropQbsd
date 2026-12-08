@@ -22,6 +22,7 @@
 
 # --- constants ------------------------------------------------------
 # Single source of truth. Every module reads these; none sets them.
+# shellcheck disable=SC2034
 INSTALL_DIR="/opt/dropQbsd"
 ETC_DIR="/etc/dropQbsd"
 HOME_DROP="/home/drop"
@@ -483,8 +484,8 @@ print_update_notes() {
     # One printf, no variable inside the format string: $WARN_COUNT is an
     # argument, not part of the format. The previous version passed it
     # through a %s that had no matching argument.
-    printf '%sNote: %s warning(s) were emitted during this update -- review them above before relying on the result.%s\n' \
-        "$YELLOW" "$WARN_COUNT" "$NC"
+    printf '%bNote: %s warning(s) were emitted during this update -- review them above before relying on the result.%b\n' \
+        "$YELLOW" "$WARN_COUNT" "$NC" 
     echo ""
 
     echo "To restore a file:"

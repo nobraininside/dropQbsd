@@ -102,7 +102,7 @@ fi
 #-----------------------------------------------------------------------------
 BUSY=$(pgrep -x "$LOCK_PROC")
 if [ -n "$BUSY" ]; then
-    echo "Another $LOCK_PROC instance is running (pid: $(echo $BUSY | tr '\n' ' '))." >&2
+    echo "Another $LOCK_PROC instance is running (pid: $(echo "$BUSY" | tr '\n' ' '))." >&2
     echo "Kill it or wait, then retry." >&2
     exit 3
 fi
@@ -172,6 +172,7 @@ revoke_dns() {
 #-----------------------------------------------------------------------------
 # CLEANUP -- idempotent, runs on signals AND on exit
 #-----------------------------------------------------------------------------
+# shellcheck disable=SC2329
 cleanup() {
     [ "$CLEANED" -eq 1 ] && return
     CLEANED=1
@@ -202,11 +203,11 @@ run_cmd() {
     | tee "$TMP_OUT" \
     | while IFS= read -r line; do log "$line"; done
     RC=$(cat "$RC_FILE")
-    OUT=$(cat "$TMP_OUT")
     rm -f "$RC_FILE" "$TMP_OUT"
 }
 
 log "Running: $PATCH_CMD $PATCH_ARGS $PATCH_NOTE"
+# shellcheck disable=SC2086
 run_cmd "$PATCH_CMD" $PATCH_ARGS
 
 revoke_dns
@@ -227,4 +228,4 @@ case $RC in
 esac
 
 log "=== patch_tru_fwall finished ==="
-exit $RC
+exit "$RC"

@@ -233,6 +233,8 @@ fi
 TMP_AUTH_1=$(mktemp /tmp/qattach_auth1.XXXXXX)
 TMP_AUTH_2=$(mktemp /tmp/qattach_auth2.XXXXXX)
 
+# SC2329 is a false positive: cleanup runs from the EXIT/HUP/INT/TERM traps.
+# shellcheck disable=SC2329
 cleanup() {
     rm -f "$TMP_AUTH_1" "$TMP_AUTH_2" 2>/dev/null
     rm -f "$DEST_LIST" 2>/dev/null
@@ -283,6 +285,7 @@ picker() {
     _title="$4"
     _filter="$5"
     _xd="$6"
+    # shellcheck disable=SC2016
     su -l "$_dom" -c '
 COOKIE="$1"; ROOT="$2"; TITLE="$3"; FILTER="$4"; XD="$5"; DSP="$6"
 export DISPLAY="$DSP"
@@ -513,7 +516,7 @@ done < "$DEST_LIST"
 
 log "phase 2: destination menu"
 
-# shellcheck disable=SC2086
+# shellcheck disable=SC2016,SC2086
 DST_DOMAIN=$(su -l "$SRC_DOMAIN" -c '
 DSP="$1"; COOKIE="$2"; XD="$3"; BASE="$4"
 shift 4
@@ -594,6 +597,7 @@ chown -h "$DST_DOMAIN" "$DL/$BASENAME"
 #-----------------------------------------------------------------------------
 # DONE
 #-----------------------------------------------------------------------------
+# shellcheck disable=SC2016
 su -l "$SRC_DOMAIN" -c '
 DSP="$1"; COOKIE="$2"; XD="$3"; BASE="$4"; SRC="$5"; DST="$6"
 export DISPLAY="$DSP"

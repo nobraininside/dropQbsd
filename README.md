@@ -12,9 +12,13 @@ Qubes-style domain isolation using native Unix users, `pf`, and `ksh`. Web, mail
 and documents run as separate users with no shared access except a policed drop
 zone. No hypervisor, no VM images, no daemon.
 
-About 6,620 lines in total, comments and blank lines excluded
+About 6,600 lines in total, comments and blank lines excluded
 (counted -- see [Recount it](#recount-it)). One person who knows shell
 can read all of it in a day -- and audit it, boundaries and all, in a few.
+
+Every script passes ShellCheck 0.11.0 -- `-s sh` for the installer, `-s ksh`
+for everything else. The documented suppressions, each with its reason, are in
+[SHELLCHECK_v0.4.0.md](./SHELLCHECK_v0.4.0.md).
 
 Runs on 1 GB of RAM. The installer takes under a minute -- give it fifteen,
 because you should read the dry-run and set the passwords deliberately. The
@@ -32,7 +36,7 @@ Zero lock-in.
 [![Mirror](https://img.shields.io/badge/mirror-GitHub-181717?logo=github)](https://github.com/nobraininside/dropQbsd)
 [![Mirror](https://img.shields.io/badge/mirror-SourceHut-000000?logo=git)](https://git.sr.ht/~nobraininside/dropQbsd)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-12-06.
+For dropQbsd 0.4.0. Last reviewed: 2026-12-08.
 
 ---
 
@@ -54,8 +58,8 @@ Each domain -- web, mail, documents -- runs as a dedicated user. They share
 nothing except a single policed exchange directory. A handful of `ksh` scripts,
 a declarative firewall policy, and standard Unix permissions do the rest.
 
-No multi-gigabyte VM images. No Xen. No moving parts you can't audit in a
-day.
+No multi-gigabyte VM images. No Xen. No moving parts you can't audit in few
+days.
 
 ---
 
@@ -221,7 +225,7 @@ doas pkg install -y mc xfe nnn tmux dzen2 xdotool yad xbindkeys password-store x
 
 `signify` is optional: add it to the list only if you want integrity
 verification (it is in base on OpenBSD). The canonical, per-feature table is
-in INSTALL_MANUAL.md, Prerequisites; the blocks above are the one-liner.
+in (INSTALL_MANUAL.md](./INSTALL_MANUAL.md), Prerequisites; the blocks above are the one-liner.
 
 **A pre-existing account that collides with the conductor name stops the
 installer.** The conductor defaults to the account name `conductor`
@@ -264,7 +268,7 @@ key pair?*. It **does** overwrite per-user configuration -- `~/.exrc`, `~/.confi
 each backed up first as `.bak.<timestamp>`. Four paths are treated differently:
 the Xfe seeds (`~/.config/xfe/xferc`, `xfwrc`) are copied once and only if
 absent, and `~/.gtkrc-2.0` plus the conductor's `~/.xbindkeysrc` are created if
-absent and never overwritten. See INSTALL_MANUAL.md 10.1.
+absent and never overwritten. See [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.1.
 
 **Domain accounts are never merged.** Each of the four domain users
 (`$CONDUCTOR_USER`, `userdoc`, `usermail`, `userweb`) is created with a dropQbsd
@@ -310,8 +314,8 @@ The updater:
 it checks that every domain account carries its dropQbsd role marker.
 If a marker is missing -- a foreign account, or a pre-marker installation
 that was never migrated -- the updater refuses to run. On a pre-marker
-system, run the migration once first (see INSTALL_MANUAL.md 1, "Marking
-an existing dropQbsd system"), or re-run the installer.
+system, run the migration once first [INSTALL_MANUAL.md](./INSTALL_MANUAL.md)
+section 1, "Marking an existing dropQbsd system"), or re-run the installer.
 
 It prints a report in three sections: **files overwritten**,
 **files obsolete** (project files no longer in the repo -- usually
@@ -338,12 +342,12 @@ per-domain working environment:
 
 **The installer installs this automatically** (the "Desktop
 integration" step). For a manual install, see
-[INSTALL_MANUAL.md](./INSTALL_MANUAL.md) 10.
+[INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.
 
 The **independent utilities** -- control panel, domain indicator, site menu,
-Syncthing, VLC (INSTALL_MANUAL.md 10.7-10.15) -- are **not** installed by the
-installer. The conductor's `~/.xbindkeysrc` *is* seeded if absent, but the
-`xbindkeys` package is yours to install.
+Syncthing, VLC ([INSTALL_MANUAL.md](./INSTALL_MANUAL.md) sections 10.7-10.15) -- are
+**not** installed by the installer. The conductor's `~/.xbindkeysrc` *is*
+seeded if absent, but the `xbindkeys` package is yours to install.
 
 ### Knowing where you are
 
@@ -760,7 +764,7 @@ USERDOC
 
 The display name may be several words but must not contain `--` or
 `&` (both are interpreted as syntax by the entry's `eval`). See
-INSTALL_MANUAL 10.4.
+[INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.4.
 
 Header lines (`CONDUCTOR`, `ROOT`, `USERDOC`, `USERMAIL`, `USERWEB`) are not
 selectable -- they only start a colored section. Display names must be
@@ -907,7 +911,7 @@ $ Qsite
 ```
 
 **Requirements:** `yad`, `pass`, `xclip`, and a browser. See
-INSTALL_MANUAL.md 10.13 for the setup.
+[INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.13 for the setup.
 
 
 ### System Updates
@@ -1109,7 +1113,7 @@ next run imports the complete archive.
 **`<updates>` lifecycle.** Not scheduled. Populated on entry of every update
 script and flushed on exit (`FLUSH_ON_EXIT=1`), so it is empty at rest.
 `<mailserver>` and `<services>` are the two the `*/15` cron keeps warm. Full
-detail, and the root-scoped egress rule, in INSTALL_MANUAL.md section 8.
+detail, and the root-scoped egress rule, in [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 8.
 
 ### Integrity
 
@@ -1212,13 +1216,13 @@ Comments and blank lines excluded, in four parts:
 
 - **~3,930** of shell -- what runs: `sbin/`, `libexec/`, `admin/`.
   Covered by the signed manifest that `verify_integrity` checks.
-- **~2,120** for the `installer/` and `update.sh` tree -- what builds the
+- **~2,100** for the `installer/` and `update.sh` tree -- what builds the
   system. Runs once, as root, before any firewall exists. Not copied to
   `/opt`, so not covered by the manifest: it is read, or it is trusted.
 - **~500** of shell templates.
 - **74** of C.
 
-Total: about 6,620 lines.
+Total: about 6,600 lines.
 
 Nothing up our sleeve -- the numbers are reproducible:
 
@@ -1242,6 +1246,10 @@ wc -l src/run_app.c
 One caveat, so the number means what it says: heredocs count. The
 quarantine ticket in `enforce_drop` and the `--help` text in `install.sh`
 are real lines of real files, and they are included.
+
+The ShellCheck run is reproducible the same way: the commands,
+the pinned version and the expected empty output are in
+[SHELLCHECK_v0.4.0.md](./SHELLCHECK_v0.4.0.md).
 
 ---
 
