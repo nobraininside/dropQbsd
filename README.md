@@ -12,7 +12,7 @@ Qubes-style domain isolation using native Unix users, `pf`, and `ksh`. Web, mail
 and documents run as separate users with no shared access except a policed drop
 zone. No hypervisor, no VM images, no daemon.
 
-About 6,600 lines in total, comments and blank lines excluded
+About 6,800 lines in total, comments and blank lines excluded
 (counted -- see [Recount it](#recount-it)). One person who knows shell
 can read all of it in a day -- and audit it, boundaries and all, in a few.
 
@@ -34,9 +34,8 @@ Zero lock-in.
 [![FreeBSD](https://img.shields.io/badge/FreeBSD-tested-brightgreen)](https://www.freebsd.org/)
 [![Repo](https://img.shields.io/badge/repo-tangled.org-9cf)](https://tangled.org/nobraininside.tngl.sh/dropQbsd)
 [![Mirror](https://img.shields.io/badge/mirror-GitHub-181717?logo=github)](https://github.com/nobraininside/dropQbsd)
-[![Mirror](https://img.shields.io/badge/mirror-SourceHut-000000?logo=git)](https://git.sr.ht/~nobraininside/dropQbsd)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-12-08.
+For dropQbsd 0.4.0. Last reviewed: 2026-12-10.
 
 ---
 
@@ -225,7 +224,7 @@ doas pkg install -y mc xfe nnn tmux dzen2 xdotool yad xbindkeys password-store x
 
 `signify` is optional: add it to the list only if you want integrity
 verification (it is in base on OpenBSD). The canonical, per-feature table is
-in (INSTALL_MANUAL.md](./INSTALL_MANUAL.md), Prerequisites; the blocks above are the one-liner.
+in [INSTALL_MANUAL.md](./INSTALL_MANUAL.md), Prerequisites; the blocks above are the one-liner.
 
 **A pre-existing account that collides with the conductor name stops the
 installer.** The conductor defaults to the account name `conductor`
@@ -260,22 +259,29 @@ chmod +x install.sh
 ./install.sh
 ```
 
-The installer is idempotent and non-destructive of **system configuration**: it
-never writes `local.conf`, never overwrites operator-owned files, and never
-replaces an existing signing key unless you answer **yes** to *Regenerate the
-key pair?*. It **does** overwrite per-user configuration -- `~/.exrc`, `~/.config/mc/ini`,
-`~/.config/mc/menu`, `~/.config/nnn/plugins/` and `~/.config/xfe/scripts/` --
-each backed up first as `.bak.<timestamp>`. Four paths are treated differently:
-the Xfe seeds (`~/.config/xfe/xferc`, `xfwrc`) are copied once and only if
-absent, and `~/.gtkrc-2.0` plus the conductor's `~/.xbindkeysrc` are created if
-absent and never overwritten. See [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.1.
+The installer is idempotent and non-destructive of **system
+configuration**: it never touches `local.conf`, the signing keys, or
+operator-owned files. It **does** overwrite per-user dotfiles
+(`~/.exrc`, `~/.config/mc/ini`, `~/.config/mc/menu`,
+`~/.config/xfe/scripts`, the mc skins, the nnn plugins) when installing
+the desktop integration -- each overwritten file is copied first into the
+run's backup directory (`/var/backups/dropQbsd_<timestamp>/` for the
+installer, `/var/backups/dropQbsd_update_<timestamp>/` for the updater)
+under its **flat name**: the full path with `/` replaced by `_`, not a
+`.bak` next to the file. `/home/userdoc/.exrc` is stored as
+`home_userdoc_.exrc`; restoring it is one `cp`. The `.bak.<timestamp>`
+names you may find in a home are something else -- `.profile`,
+`.xprofile`, `.xsession` or `.xinitrc` moved aside before the dropQbsd
+stub was installed.
 
-**Domain accounts are never merged.** Each of the four domain users
-(`$CONDUCTOR_USER`, `userdoc`, `usermail`, `userweb`) is created with a dropQbsd
-GECOS role marker. If the account already exists *with the correct marker*,
-the installer reuses it (upgrade/re-install). If it exists *without the marker*
-(a pre-existing personal account), the installer **refuses to proceed**.
-See the Prerequisites warning above.
+Four per-home paths are operator-owned, and those are never written: the
+Xfe seeds (`~/.config/xfe/xferc`, `xfwrc`), `~/.gtkrc-2.0` and the
+conductor's `~/.xbindkeysrc`. They are created if absent; an existing one
+is left exactly as it is and listed with the shipped copy to compare
+against. The Xfe seeds get one extra check -- the shipped file is a
+partial template that Xfe rewrites in full, so they are compared **by
+key**: a missing shipped key is named in the list, and it is not a file
+to copy over. See [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.1.
 
 ---
 
@@ -307,6 +313,13 @@ The updater:
 - **Never regenerates the signing key.** If integrity is
   configured, it re-signs the manifest; the trust anchor is
   preserved.
+- **Records the version only on success.** If the verification step
+  fails, `VERSION` stays at the old value, the report still prints, and
+  the updater exits with status 1.
+- **Reports per-home files it did not write.** A dotfile that already
+  exists keeps your version; the report names it, names the shipped copy
+  to compare it with, and says whether copying is safe or the file has to
+  be merged by hand.
 - **Never deletes or renames anything.** Files no longer in the
   repository are reported, not removed.
 
@@ -317,13 +330,15 @@ that was never migrated -- the updater refuses to run. On a pre-marker
 system, run the migration once first [INSTALL_MANUAL.md](./INSTALL_MANUAL.md)
 section 1, "Marking an existing dropQbsd system"), or re-run the installer.
 
-It prints a report in three sections: **files overwritten**,
-**files obsolete** (project files no longer in the repo -- usually
-the old copy of a file that moved), and **files left alone** (your
-files, untouched).
-**Takes about 5 minutes.** The updater itself runs in seconds; most
-of the time is reviewing the "files obsolete" section before
-deleting anything by hand.
+It prints a report in six sections: **files overwritten** (project
+files in `/opt`), **per-home files refreshed** (the home copies it did
+write), **per-home files not refreshed** (yours, left exactly as they
+are, with the shipped copy to compare), **files obsolete** (project
+files no longer in the repo -- usually the old copy of a file that
+moved), **files left alone** (unknown to the updater), and
+**preserved** (operator-owned). The first lines of the report count
+the per-home files left behind: if that number is not zero, read that
+section before relying on the result.
 
 ---
 
@@ -1216,13 +1231,13 @@ Comments and blank lines excluded, in four parts:
 
 - **~3,930** of shell -- what runs: `sbin/`, `libexec/`, `admin/`.
   Covered by the signed manifest that `verify_integrity` checks.
-- **~2,100** for the `installer/` and `update.sh` tree -- what builds the
+- **~2,280** for the `installer/` and `update.sh` tree -- what builds the
   system. Runs once, as root, before any firewall exists. Not copied to
   `/opt`, so not covered by the manifest: it is read, or it is trusted.
 - **~500** of shell templates.
 - **74** of C.
 
-Total: about 6,600 lines.
+Total: about 6,800 lines.
 
 Nothing up our sleeve -- the numbers are reproducible:
 

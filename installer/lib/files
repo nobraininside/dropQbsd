@@ -271,8 +271,6 @@ install_user_dotfiles() {
 
     # Conductor menu binding: operator-owned, install once.
     install_conductor_xbindkeys
-
-    success "per-home dotfiles ensured"
 }
 
 install_conductor_xbindkeys() {
@@ -280,7 +278,7 @@ install_conductor_xbindkeys() {
     h="$(home_of "$CONDUCTOR_USER")"
     [ -n "$h" ] || { warn "conductor home not found; skipping xbindkeysrc"; return 0; }
 
-    seed_or_report "$src" "${h}/.xbindkeysrc" "$CONDUCTOR_USER:$CONDUCTOR_USER"
+    home_install_file seed "$src" "${h}/.xbindkeysrc" "$CONDUCTOR_USER:$CONDUCTOR_USER"
 
     if ! command -v xbindkeys >/dev/null 2>&1; then
         warn "xbindkeys is NOT installed -- the Super+q shortcut will not work."
@@ -331,7 +329,7 @@ install_dotfile() {
         if [ "$want" = "$have" ]; then
             info "exists, kept: ${h}/${dest}"
         else
-            DIVERGED_FILES="${DIVERGED_FILES} ${h}/${dest}:${src}"
+            home_record merge "${h}/${dest}" "$src"
             warn "differs from the shipped version, not written: ${h}/${dest} (shipped: ${src})"
         fi
         return 0

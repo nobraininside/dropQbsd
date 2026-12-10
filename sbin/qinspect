@@ -209,9 +209,9 @@ esac
 # --- Verdict ---
 echo "=== Verdict ==="
 case "$RISK" in
-LOW) echo "CONTENT: LOW -- not executable, not an archive, type matches." ;;
-MEDIUM) echo "CONTENT: MEDIUM -- inspect carefully. $RISK_NOTES" ;;
-HIGH) echo "CONTENT: HIGH -- do not import unless certain. $RISK_NOTES" ;;
+LOW) echo "CONTENT: LOW RISK -- not executable, not an archive, type matches." ;;
+MEDIUM) echo "CONTENT: MEDIUM RISK -- inspect carefully. $RISK_NOTES" ;;
+HIGH) echo "CONTENT: HIGH RISK -- do not import unless certain. $RISK_NOTES" ;;
 esac
 echo "TRANSIT: $TRANSIT${TRANSIT_NOTES:+ -- $TRANSIT_NOTES}"
 echo ""

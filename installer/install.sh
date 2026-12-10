@@ -128,8 +128,9 @@ set_script_perms
 relocate_conflicting_dotfiles
 install_user_dotfiles
 
-step "5/14   Install desktop integration (mc, nnn, vi)"
+step "5/14 Install desktop integration (mc, nnn, vi)"
 install_examples
+home_files_summary
 
 step "6/14   Build the run_app gate (setuid, static)"
 compile_run_app

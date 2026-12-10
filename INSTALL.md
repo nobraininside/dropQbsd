@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (semi-automatic procedure)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-12-08.
+For dropQbsd 0.4.0. Last reviewed: 2026-12-10.
 
 dropQbsd runs on **OpenBSD** (7.5+) and **FreeBSD** (14.0+).
 This file covers the **recommended path**: the semi-automatic
@@ -137,15 +137,28 @@ Warnings in a dry run are expected: missing users, home directories,
 examples/apps, configuration files, PF tables, or cron entries are
 created by the real install. They are not failures.
 
-The installer is idempotent and non-destructive of **system configuration**: it
-never writes `local.conf`, never overwrites operator-owned files, and never
-replaces an existing signing key unless you answer **yes** to *Regenerate the
-key pair?*. It **does** overwrite per-user configuration -- `~/.exrc`,
-`~/.config/mc/ini`, `~/.config/mc/menu`, `~/.config/nnn/plugins/` and
-`~/.config/xfe/scripts/` -- each backed up first as `.bak.<timestamp>`. Four
-paths are treated differently: the Xfe seeds (`~/.config/xfe/xferc`, `xfwrc`)
-are copied once and only if absent, and `~/.gtkrc-2.0` plus the conductor's
-`~/.xbindkeysrc` are created if absent and never overwritten. See
+The installer is idempotent and non-destructive of **system
+configuration**: it never touches `local.conf`, the signing keys, or
+operator-owned files. It **does** overwrite per-user dotfiles
+(`~/.exrc`, `~/.config/mc/ini`, `~/.config/mc/menu`, `~/.config/xfe/scripts`,
+the mc skins, the nnn plugins) when installing the desktop integration -- each
+overwritten file is copied first into the run's backup directory
+(`/var/backups/dropQbsd_<timestamp>/` for the installer,
+`/var/backups/dropQbsd_update_<timestamp>/` for the updater) under its
+**flat name**: the full path with `/` replaced by `_`, not a `.bak` next
+to the file. `/home/userdoc/.exrc` is stored as `home_userdoc_.exrc`;
+restoring it is one `cp`. The `.bak.<timestamp>` names you may find in a
+home are something else -- `.profile`, `.xprofile`, `.xsession` or
+`.xinitrc` moved aside before the dropQbsd stub was installed.
+
+Four per-home paths are operator-owned, and those are never written: the
+Xfe seeds (`~/.config/xfe/xferc`, `xfwrc`), `~/.gtkrc-2.0` and the
+conductor's `~/.xbindkeysrc`. They are created if absent; an existing one
+is left exactly as it is and listed in the update report (section 6) with
+the shipped copy to compare against. The Xfe seeds get one extra check --
+the shipped file is a partial template that Xfe rewrites in full, so they
+are compared **by key**: a missing shipped key is named in the report, and
+it is not a file to copy over. See
 [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 10.1.
 
 The installer writes `/opt/dropQbsd/VERSION` and installs
@@ -209,11 +222,15 @@ In order:
     (10.7-10.15 -- control panel, domain indicator, conductor menu
     `qmenu` + `xbindkeys`, site menu, Syncthing, VLC) are **not**
     installed; add them as needed. Per-home stubs and `~/.xbindkeysrc`
-    are installed if absent, and never overwritten. `install_examples_for`
-    from `installer/lib/examples` chowns the parent `~/.config`, `~/.local` 
-    and `~/.cache` to the account, then the leaf directories. Without
-    the parent chown, `~/.config` and `~/.local` can remain root:conductor
-    and break GLib/XFCE and Qsite.
+    are installed if absent, and never overwritten; the Xfe seeds
+    (`xferc`, `xfwrc`) are compared **by key**, not by bytes, because the
+    shipped copy is a partial template that Xfe rewrites in full, so a
+    byte comparison would report every seed on every update -- a missing
+    shipped key is reported and nothing is written.
+    `install_examples_for` from `installer/lib/examples` chowns the parent
+    `~/.config`, `~/.local` and `~/.cache` to the account, then the leaf
+    directories. Without the parent chown, `~/.config` and `~/.local` can
+    remain root:conductor and break GLib/XFCE and Qsite.
 6.  **`run_app` build** -- delegates to `admin/build_run_app`,
     which enforces `-static`, `chown root:wheel`, `chmod 4755`,
     and verifies the result. The same step sets `run_app_impl` to 
@@ -684,8 +701,12 @@ chmod +x update.sh
 - **Backs up** every file it overwrites, into a single versioned
   directory (`/var/backups/dropQbsd_update_<timestamp>/`), so any
   file can be restored with one `cp`.
-- **Completes per-home files:** creates what is missing, leaves existing
-  ones alone, and reports any that differ from the shipped version.
+- **Completes per-home files:** creates what is missing and leaves
+  existing ones alone. Whole files (`~/.gtkrc-2.0`, `~/.xbindkeysrc`,
+  the shell stubs) are compared byte by byte, or by the
+  `# dropQbsd-stub` marker; the Xfe seeds are compared **by key**,
+  because the shipped copy is a partial template that Xfe rewrites on
+  exit. Everything it does not write is listed by name in the report.
 - **Never regenerates the signing key.** If integrity is
   configured, it re-signs the manifest; the trust anchor is
   preserved.
@@ -704,14 +725,19 @@ refuses to run. On a pre-marker system, run the migration once
 first (see [INSTALL_MANUAL.md](./INSTALL_MANUAL.md) section 1,
 "Marking an existing dropQbsd system"), or re-run the installer.
 
-The updater records /opt/dropQbsd/VERSION. It seeds 
-`/usr/local/share/xsessions/dropQbsd.desktop` if absent and
-replaces `libexec/session` when changed.
+The updater records `/opt/dropQbsd/VERSION` **only when the
+verification step passes**. If a check fails, the report still
+prints, `VERSION` is left at the old value, and the updater exits
+with status 1 -- so the next run resumes from the version actually
+installed instead of skipping the migrations. It seeds
+`/usr/local/share/xsessions/dropQbsd.desktop` if absent and replaces
+`libexec/session` when changed.
 
 Per-home stubs (.profile, .xprofile, .xinitrc, .xsession) are NOT
-overwritten when the # dropQbsd-stub marker matches; they are reported
-as diverged only when the shipped marker changes. To adopt the new
-stub, bump the marker or merge by hand.
+overwritten when the # dropQbsd-stub marker matches; they are listed
+under **per-home files not refreshed** only when the shipped marker
+changes, and marked **MERGE** -- copying a stub would drop the `wm`
+line of yours.
 
 local.conf is operator-owned: the updater never adds [locale],
 [keyboard], or [session]. Add them by hand; check_local_conf_sections
@@ -727,16 +753,24 @@ will report missing sections.
 
 ### The update report
 
-The updater prints a report at the end, in three sections:
+The updater prints a report at the end, in six sections:
 
-- **Files overwritten** -- replaced, each backed up in the backup
-  directory.
+- **Files overwritten** -- project files in `/opt/dropQbsd`, each
+  backed up in the backup directory.
+- **Per-home files refreshed** -- the files this update *did* write in
+  the home directories, with the copy they came from.
+- **Per-home files not refreshed** -- files in a home that were left
+  exactly as they are, each with the shipped copy to compare against.
+  Entries marked `MERGE BY HAND` must not be copied: the shipped file
+  is a partial seed (Xfe) or carries a line of yours (the stubs).
 - **Files obsolete** -- project files that are no longer in the
-  repository. Usually the old copy of a file that moved; the new
-  copy is already installed. **Review and delete by hand.**
-- **Files left alone** -- files that are not in the repository and
-  are not known project files. They are the operator's; the
-  updater did not touch them.
+  repository. Usually the old copy of a file that moved; the new copy
+  is already installed. **Review and delete by hand.**
+- **Files left alone** -- files that are not in the repository and are
+  not known project files. They are the operator's; the updater did not
+  touch them.
+- **Preserved** -- the operator-owned configuration and secrets, never
+  written.
 
 ### Restoring a file
 

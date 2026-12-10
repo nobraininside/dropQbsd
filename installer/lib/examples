@@ -97,7 +97,7 @@ install_examples_for() {
     if [ -d "${apps}/mc/skins" ]; then
         run mkdir -p "${h}/.local/share/mc/skins" "${h}/.config/mc"
         run chown "$u":"$grp" "${h}/.config" "$h/.local"
-        run cp -R "${apps}/mc/skins/." "${h}/.local/share/mc/skins/"
+        home_sync_tree "${apps}/mc/skins" "${h}/.local/share/mc/skins" "$u:$grp"
         run chown -R "$u":"$grp" "${h}/.local/share/mc/skins" "${h}/.config/mc"
         run sh -c "find '${h}/.local/share/mc/skins' -type d -exec chmod 755 {} +"
         run sh -c "find '${h}/.local/share/mc/skins' -type f -exec chmod 644 {} +"
@@ -105,9 +105,8 @@ install_examples_for() {
 
     # --- nnn plugins (all, project-owned) -----------------------------
     if [ -d "${apps}/nnn/plugins" ]; then
-        backup_before_overwrite "${h}/.config/nnn/plugins"
         run mkdir -p "${h}/.config/nnn/plugins"
-        run cp -R "${apps}/nnn/plugins/." "${h}/.config/nnn/plugins/"
+        home_sync_tree "${apps}/nnn/plugins" "${h}/.config/nnn/plugins" "$u:$grp"
         run chown -R "$u":"$grp" "${h}/.config/nnn/plugins"
         run sh -c "find '${h}/.config/nnn/plugins' -type d -exec chmod 755 {} +"
         run sh -c "find '${h}/.config/nnn/plugins' -type f -exec chmod 755 {} +"
@@ -115,12 +114,9 @@ install_examples_for() {
 
     # --- vi config (fixed file) ---------------------------------------
     if [ -f "${apps}/vi/exrc" ]; then
-        backup_before_overwrite "${h}/.exrc"
-        run cp "${apps}/vi/exrc" "${h}/.exrc"
-        run chown "$u":"$grp" "${h}/.exrc"
-        run chmod 644 "${h}/.exrc"
+        home_install_file overwrite "${apps}/vi/exrc" "${h}/.exrc" "$u:$grp"
     elif [ "$DRY_RUN" = true ]; then
-        info "[dry-run] vi/exrc will be copied by the replace step"
+        info "[dry-run] vi/exrc not in ${apps} yet: step 3 copies examples/ in a real run"
     fi
 
     # ------------------------------------------------------------------
@@ -138,15 +134,15 @@ install_examples_for() {
         # --- mc ini: selects the domain skin (role-specific) ----------
         if [ -d "${apps}/mc/skins" ]; then
             if [ -f "${apps}/mc/ini.${role}" ]; then
-                run cp "${apps}/mc/ini.${role}" "${h}/.config/mc/ini"
+                home_install_file overwrite "${apps}/mc/ini.${role}" "${h}/.config/mc/ini" "$u:$grp"
                 run chmod 644 "${h}/.config/mc/ini"
             elif [ "$DRY_RUN" = true ]; then
-                info "[dry-run] mc ini.${role} will be copied by the replace step" 
+                info "[dry-run] mc ini.${role} not in ${apps}/mc yet: step 3 copies examples/ in a real run"
             else
                 warn "mc ini.${role} missing, keeping default skin selection"
             fi
             if [ -f "${apps}/mc/menu_for_any" ]; then
-                run cp "${apps}/mc/menu_for_any" "${h}/.config/mc/menu"
+                home_install_file overwrite "${apps}/mc/menu_for_any" "${h}/.config/mc/menu" "$u:$grp"
                 run chmod 644 "${h}/.config/mc/menu"
             else
                 warn "mc menu_for_any missing"
@@ -158,7 +154,7 @@ install_examples_for() {
         # gtk/gtkrc.root would only produce a warning on every run.
         if [ "$role" != "root" ]; then
             if [ -f "${apps}/gtk/gtkrc.${role}" ]; then
-                seed_or_report "${apps}/gtk/gtkrc.${role}" "${h}/.gtkrc-2.0" "$u:$grp"
+                home_install_file seed "${apps}/gtk/gtkrc.${role}" "${h}/.gtkrc-2.0" "$u:$grp"
             elif [ "$DRY_RUN" = true ]; then
                 info "[dry-run] GTK2 theme for role '${role}' would be copied to ${h}/.gtkrc-2.0"
             else
@@ -169,8 +165,10 @@ install_examples_for() {
         # --- Xfe seeds (role-specific, operator-owned) ----------------
         # No root variant: root runs no GUI file manager.
         if [ "$role" != "root" ] && [ -d "${apps}/xfe" ]; then
+            run mkdir -p "${h}/.config/xfe"
             for f in xferc xfwrc; do
                 src="${apps}/xfe/${f}.${role}"
+                dst="${h}/.config/xfe/${f}"
                 if [ ! -f "$src" ]; then
                     if [ "$DRY_RUN" = true ]; then
                         info "[dry-run] Xfe seed ${f}.${role} not yet installed"
@@ -179,27 +177,18 @@ install_examples_for() {
                     fi
                     continue
                 fi
-                dst="${h}/.config/xfe/${f}"
-                run mkdir -p "${h}/.config/xfe"
-                if [ -e "$dst" ]; then
-                    info "exists, kept: $dst"
-                    continue
-                fi
-                run cp "$src" "$dst"
-                run chown "$u:$grp" "$dst"
-                run chmod 644 "$dst"
-                success "installed $dst"
-             done
+                install_xfe_seed "$src" "$dst" "$u:$grp"
+            done
         fi
+
         # --- Xfe custom actions (per-account, project-owned) ----------
         # xfqcp, xfqimport and xfqmv are code, not seeds: they call qcp,
         # qimport and qmv from the Xfe menu. Install them in every domain
         # home and keep them current, like the nnn plugins. Without them
         # the Xfe menu entries fail.
         if [ "$role" != "root" ] && [ -d "${apps}/xfe/scripts" ]; then
-            backup_before_overwrite "${h}/.config/xfe/scripts"
             run mkdir -p "${h}/.config/xfe/scripts"
-            run cp -R "${apps}/xfe/scripts/." "${h}/.config/xfe/scripts/"
+            home_sync_tree "${apps}/xfe/scripts" "${h}/.config/xfe/scripts" "$u:$grp"
             run chown -R "$u":"$grp" "${h}/.config/xfe/scripts"
             run sh -c "find '${h}/.config/xfe/scripts' -type d -exec chmod 755 {} +"
             run sh -c "find '${h}/.config/xfe/scripts' -type f -name 'xf*' -exec chmod 755 {} +"

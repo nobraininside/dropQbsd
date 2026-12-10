@@ -126,9 +126,10 @@ create_group
 create_users
 create_directories
 
-step "7/14   Refresh desktop integration and per-home files"
+step "7/14 Refresh desktop integration and per-home files"
 install_examples
 install_user_dotfiles
+home_files_summary
 
 step "8/14   Rebuild the run_app gate"
 compile_run_app
@@ -146,10 +147,24 @@ verify_integrity_setup
 step "12/14  Refresh cron jobs"
 install_cron
 
-step "13/14  Verify the update"
-update_checklist
+step "13/14 Verify the update"
+UPDATE_FAILED=0
+if ! update_checklist; then
+	UPDATE_FAILED=1
+fi
 
-step "14/14  Record the new version"
-write_version
+if [ "$UPDATE_FAILED" -eq 0 ]; then
+	step "14/14 Record the new version"
+	write_version
+else
+	step "14/14 Skipped -- Record the new version"
+	warn "VERSION not written: still ${INSTALLED_VERSION}"
+	warn "fix the failed checks above, then re-run the updater"
+fi
 
 print_update_notes
+
+if [ "$UPDATE_FAILED" -eq 1 ]; then
+	exit 1
+fi
+

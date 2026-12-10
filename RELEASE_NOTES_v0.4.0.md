@@ -1,7 +1,7 @@
 # dropQbsd v0.4.0 -- Release Notes
 
 **Release date:** 2026-12-04
-**Revised:** 2026-12-04
+**Revised:** 2026-12-10  -- see *Revision 2026-12-10* at the end of this file.
 
 ## Overview
 
@@ -60,14 +60,16 @@ OpenBSD remains the reference platform; FreeBSD remains fully supported.
   `/opt/dropQbsd/VERSION`; `templates/integrity_setup`.
 - **Per-home files.** `~/.profile`, `~/.xprofile`, `~/.xinitrc`,
   `~/.xbindkeysrc`, the GTK2 theme and the Xfe seeds (`xferc`/`xfwrc`)
-  are created if absent, never overwritten, and reported if the shipped
-  version differs. The Xfe **scripts** (`xfqcp`, `xfqimport`, `xfqmv`)
-  are code, not seeds: they are copied into `~/.config/xfe/scripts/` and
-  kept current, like the nnn plugins. The `.xprofile`/`.xinitrc`/`.xsession`
-  stubs end with `exec .../libexec/session`; the WM is in `[session] wm`,
-  not in the stub. The updater compares the `# dropQbsd-stub` marker,
-  not the bytes; per-home stubs are not overwritten when the marker matches.
-  On FreeBSD `.xsession` is never installed.
+  are created if absent, never overwritten, and reported when the
+  shipped version differs -- for the Xfe seeds, when any shipped **key**
+  is missing, because the template is partial and Xfe rewrites the live
+  file in full, so bytes are not a comparison. The Xfe **scripts**
+  (`xfqcp`, `xfqimport`, `xfqmv`) are code, not seeds: they are copied into
+  `~/.config/xfe/scripts/` and kept current, like the nnn plugins. The
+  `.xprofile`/`.xinitrc`/`.xsession` stubs end with `exec .../libexec/session`;
+  the WM is in `[session] wm`, not in the stub. The updater compares the
+  `# dropQbsd-stub` marker, not the bytes; per-home stubs are not overwritten
+  when the marker matches. On FreeBSD `.xsession` is never installed.
 - **`doas.conf` path.** `/etc/doas.conf` on OpenBSD,
   `/usr/local/etc/doas.conf` on FreeBSD. The installer writes to the
   platform path; the template is `permit nopass root`.
@@ -573,3 +575,59 @@ old name:
 
 Tested on real hardware: FreeBSD 15 desktop, OpenBSD 8.0 laptop and
 desktop. The installer and updater were also exercised with `--dry-run`.
+
+---
+
+## Revision 2026-12-10
+
+Corrections to what v0.4.0 shipped, folded into this file rather than a
+new release.
+
+### Fixes
+
+- **Stale per-home files are now reported.** A dotfile that already
+  exists is still never overwritten, but the update report names it,
+  names the shipped copy to compare it with, and counts how many were
+  left behind in its first lines. In v0.4.0 the only trace was a line of
+  scrollback at step 7, and the run ended with `[OK] per-home dotfiles
+  ensured` even when files had been left behind.
+- **Xfe seeds are compared by key.** The shipped `xferc`/`xfwrc` is a
+  partial template and Xfe rewrites the live file in full, so the byte
+  comparison reported every seed on every update and the report suggested
+  a `cp` that would have replaced a complete file with a fragment. The
+  check is now per key, per section: a missing key is named, nothing is
+  written, and copying is never suggested for these files.
+- **The update report always prints.** A failed verification no longer
+  suppresses it: `VERSION` stays at the installed value, the report is
+  printed, and the updater exits 1. In v0.4.0 the checklist exited before
+  both, so the version never advanced and the migrations re-ran on the
+  next attempt.
+- **The report has six sections,** not three: files overwritten,
+  per-home files refreshed, per-home files not refreshed, files obsolete,
+  files left alone, preserved.
+- **Tree sync is idempotent.** `mc` skins, `nnn` plugins and the Xfe
+  scripts are reported as refreshed only when a shipped file actually
+  differs; extra files left in the destination no longer cause a
+  "refreshed" line on every run. They are still never deleted.
+
+### Internal
+
+- `lib/common`: `home_record`, `home_install_file`, `install_xfe_seed`,
+  `seed_keys_missing`, `home_sync_tree`, `home_files_summary`. One
+  declared policy per file instead of an implicit decision at each call
+  site.
+- `seed_keys_missing` is the only key-level comparator; comments and
+  blank lines are ignored, sections are respected.
+- `seed_or_report` and `DIVERGED_FILES` removed: no callers left.
+- `home_files_summary` is called by the two entry points, not by
+  `install_user_dotfiles`: the installer runs that function (step 4)
+  before `install_examples` (step 5), the updater the other way round.
+- `install_conductor_xbindkeys` was being called twice in
+  `install_user_dotfiles`; one call.
+
+### Documentation
+
+- `README.md` and `INSTALL.md`: the update report is six sections, the
+  per-home files are described as reported, and the backup path for
+  overwritten dotfiles is corrected -- they go to the run's backup
+  directory under a flat name, not to a `.bak` beside the file.

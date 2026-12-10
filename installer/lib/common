@@ -36,8 +36,17 @@ SKIP_BACKUP=false
 # Set by setup_firewall when the firewall could not be applied; read by
 # the two checklists so the deferral is reported at the end of the run.
 FIREWALL_PENDING=0
-# Accumulated by seed_or_report(); printed by print_update_notes().
-DIVERGED_FILES=""
+
+# Accumulated by home_record() (step 7, per-home files) and printed by
+# print_update_notes(). Space-separated dst:src pairs.
+#   HOME_KEPT        yours, whole file: the shipped copy can replace it
+#   HOME_KEPT_MERGE  yours, but copying would lose something: merge by hand
+#   HOME_CHANGED     project-owned, refreshed (backed up first)
+#   HOME_ADDED       did not exist, placed
+HOME_KEPT=""
+HOME_KEPT_MERGE=""
+HOME_CHANGED=""
+HOME_ADDED=""
 
 # ----------------------------------------
 # Conductor account name resolution.
@@ -238,41 +247,196 @@ check_soft() {
     fi
 }
 
-# seed_or_report: install a file that is MISSING; never overwrite one that
-# exists. If the shipped version differs from the installed one, record it
-# for the end-of-run report -- the operator owns the content.
+# home_record: append a dst:src pair to one of the per-home lists.
+# class = kept | merge| changed | added. ':' separates the paths; the project
+# generates these names and none contains a space or a colon.
+home_record() {
+	case "$1" in
+	kept)    HOME_KEPT="${HOME_KEPT} $2:$3" ;;
+	merge)   HOME_KEPT_MERGE="${HOME_KEPT_MERGE} $2:$3" ;;
+	changed) HOME_CHANGED="${HOME_CHANGED} $2:$3" ;;
+	added)   HOME_ADDED="${HOME_ADDED} $2:$3" ;;
+	*) warn "home_record: unknown class '$1' for $2" ;;
+	esac
+}
+
+# home_files_summary: one line for step 4/5 (installer) and step 7
+# (updater), after BOTH install_user_dotfiles and install_examples have
+# run. The counts come from home_record(), so they cannot drift from the
+# report.
 #
-# Shared by lib/files (.xbindkeysrc) and lib/examples (GTK2 theme, Xfe
-# seeds), so it lives here: a utility used by more than one module must be
-# reachable by every module, including an updater that sources a subset.
+# It lives here and is called by the two entry points, NOT by either
+# function: the installer runs install_user_dotfiles (step 4) before
+# install_examples (step 5), the updater runs install_examples first.
+# A summary printed by one of them is green before the other has run.
+home_files_summary() {
+	if [ "$DRY_RUN" = true ]; then
+		info "[dry-run] per-home file summary skipped: nothing was written"
+		return 0
+	fi
+
+	nk=0
+	for p in $HOME_KEPT $HOME_KEPT_MERGE; do nk=$((nk + 1)); done
+	nw=0
+	for p in $HOME_CHANGED $HOME_ADDED; do nw=$((nw + 1)); done
+
+	if [ "$nk" -gt 0 ]; then
+		warn "per-home files: ${nw} written, ${nk} left as they were"
+		warn " see the warnings above and ${LOG_FILE}"
+	else
+		success "per-home files ensured (${nw} written, none left behind)"
+	fi
+}
+
+# home_install_file: install ONE per-home file under an explicit policy.
 #
-# own = "user:group", optional (chown only on a fresh install).
-seed_or_report() {
-    src="$1"; dst="$2"; own="${3:-}"
+# The policy is why this helper exists. Before it, each caller decided
+# in silence whether to overwrite, and the Xfe seeds kept an existing
+# file with nothing but an `info` line: the end-of-run report had no
+# trace of them, so a stale ~/.config/xfe/xferc looked exactly like a
+# refreshed one -- the only difference was a line of scrollback.
+#
+#   overwrite  project-owned: keep the shipped version current. Backed
+#              up first, written only if the bytes differ, reported.
+#   seed       operator-owned: written only if absent. An existing file
+#              that differs is recorded as 'kept' and never touched.
+#
+# The caller creates the parent directory: this writes one file.
+home_install_file() {
+	policy="$1"; src="$2"; dst="$3"; own="${4:-}"
 
-    [ -f "$src" ] || { warn "template missing: $src"; return 0; }
+	[ -f "$src" ] || { warn "template missing: $src"; return 0; }
 
-    if [ ! -e "$dst" ]; then
-        run cp "$src" "$dst"
-        if [ -n "$own" ]; then
-            run chown "$own" "$dst"
-        fi
-        run chmod 644 "$dst"
-        success "installed $dst"
-        return 0
-    fi
+	case "$policy" in
+	overwrite|seed) ;;
+	*) warn "home_install_file: unknown policy '$policy' for $dst"
+	   return 0 ;;
+	esac
 
-    if cmp -s "$src" "$dst"; then
-        info "unchanged: $dst"
-        return 0
-    fi
+	if [ "$policy" = "seed" ] && [ -e "$dst" ]; then
+		if cmp -s "$src" "$dst"; then
+			info "unchanged (yours): $dst"
+			return 0
+		fi
+		home_record kept "$dst" "$src"
+		warn "yours, not written: $dst (shipped: $src)"
+		return 0
+	fi
 
-    # Record the PAIR, not just the destination: the operator has to
-    # compare two files, and the report must say which two. ':' is safe
-    # as a separator here -- these are files the project generates, and
-    # a colon in their names would break other things first.
-    DIVERGED_FILES="${DIVERGED_FILES} ${dst}:${src}"
-    warn "differs from the shipped version, not written: $dst (shipped: $src)"
+	if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
+		info "unchanged: $dst"
+		return 0
+	fi
+
+	if [ -e "$dst" ]; then
+		backup_before_overwrite "$dst"
+		home_record changed "$dst" "$src"
+		info "refreshed: $dst"
+	else
+		home_record added "$dst" "$src"
+	fi
+
+	run cp "$src" "$dst"
+	if [ -n "$own" ]; then run chown "$own" "$dst"; fi
+	run chmod 644 "$dst"
+	if [ "$DRY_RUN" = true ]; then
+		info "[dry-run] would install $dst"
+	else
+		success "installed $dst"
+	fi
+}
+
+# seed_keys_missing: the key=value pairs SRC ships that DST does not
+# carry with the same value in the same [section]. One pair per line,
+# "section<TAB>key=value". Empty output means DST already satisfies
+# the seed.
+#
+# Byte comparison is wrong for Xfe: SRC is a PARTIAL template (only the
+# keys dropQbsd overrides) and Xfe writes the live file out in full when
+# it exits, comments included or not. Compare keys, not files.
+#
+# Two files, one awk: file 1 fills want[], file 2 fills have[], END
+# prints the difference. The -s guard matters -- with an empty SRC the
+# FNR==NR idiom also matches the first line of DST.
+seed_keys_missing() {
+	[ -s "$1" ] || return 0
+	awk '
+	FNR == NR {
+		l = $0
+		sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l)
+		if (l == "" || substr(l, 1, 1) == "#") next
+		if (substr(l, 1, 1) == "[") { sec = l; next }
+		want[++n] = sec "\t" l
+		next
+	}
+	{
+		l = $0
+		sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l)
+		if (l == "" || substr(l, 1, 1) == "#") next
+		if (substr(l, 1, 1) == "[") { sec = l; next }
+		have[sec "\t" l] = 1
+	}
+	END {
+		for (i = 1; i <= n; i++)
+			if (!(want[i] in have)) print want[i]
+	}
+	' "$1" "$2"
+}
+
+# install_xfe_seed: an Xfe config seed (operator-owned, key-level).
+#
+# Neither rule of the other helpers fits. cmp would report every seed on
+# every update -- Xfe rewrites the live file, so it never matches the
+# fragment. cp would replace a complete file with that fragment. So:
+# every key the template ships must be present, same section, same
+# value. Missing or different means stale seed or operator customisation
+# -- either way it is recorded and NOT written.
+install_xfe_seed() {
+	src="$1"; dst="$2"; own="$3"
+
+	[ -f "$src" ] || { warn "template missing: $src"; return 0; }
+
+	if [ ! -e "$dst" ]; then
+		home_install_file seed "$src" "$dst" "$own"
+		return 0
+	fi
+
+	miss="$(mktemp)" || { warn "cannot create temp file"; return 0; }
+	seed_keys_missing "$src" "$dst" > "$miss"
+
+	if [ ! -s "$miss" ]; then
+		rm -f "$miss"
+		info "unchanged (shipped keys present): $dst"
+		return 0
+	fi
+
+	home_record merge "$dst" "$src"
+	warn "kept: shipped keys missing or different in $dst"
+	# Read from the file, not a pipe: a pipe runs this loop in a
+	# subshell and WARN_COUNT would be lost with it.
+	while IFS="$(printf '\t')" read -r sec kv; do
+		warn "  ${sec} ${kv}"
+	done < "$miss"
+	rm -f "$miss"
+}
+
+home_sync_tree() {
+	src="$1"; dst="$2"; own="$3"
+	[ -d "$src" ] || return 0
+	# 'Only in dst' is an extra file, not a difference to refresh: cp
+	# will not remove it, so counting it would report "refreshed" on
+	# every run forever.
+	if [ -d "$dst" ] && [ -z "$(diff -rq "$src" "$dst" 2>/dev/null | grep -v '^Only in')" ]; then
+		info "unchanged: $dst"
+		return 0
+	fi
+	if [ -e "$dst" ]; then
+		backup_before_overwrite "$dst"
+		home_record changed "$dst" "$src"
+	fi
+	run mkdir -p "$dst"
+	run cp -R "${src}/." "${dst}/"
+	if [ -n "$own" ]; then run chown -R "$own" "$dst"; fi
 }
 
 # append_once: append a file's contents to a target only if a marker
@@ -367,7 +531,7 @@ EOF
     done
 }
 
-# print_update_notes: the report at the end of an update. Five sections,
+# print_update_notes: the report at the end of an update. Six sections,
 # each with the full path list: files overwritten, files obsolete, files
 # left alone, files that differ from the shipped version, and the
 # operator-owned files preserved untouched.
@@ -383,7 +547,22 @@ print_update_notes() {
     echo "  From:    ${INSTALLED_VERSION}"
     echo "  To:      ${REPO_VERSION}"
     echo "  Backup:  ${BACKUP_DIR}"
-    echo "  Log:     ${LOG_FILE}"
+    echo " Log: ${LOG_FILE}"
+    echo ""
+
+    # Counted before the sections: an operator who reads only the first
+    # ten lines must still learn that a home file is stale.
+    nkept=0
+    for p in $HOME_KEPT $HOME_KEPT_MERGE; do nkept=$((nkept + 1)); done
+    nhome=0
+    for p in $HOME_CHANGED; do nhome=$((nhome + 1)); done
+    for p in $HOME_ADDED; do nhome=$((nhome + 1)); done
+    if [ "$nkept" -gt 0 ]; then
+        printf "${YELLOW}Stale in home: %s -- see 'Per-home files not refreshed' below.${NC}\n" "$nkept"
+    else
+        echo "Stale in home: 0"
+    fi
+    echo " Per-home files refreshed: ${nhome}"
     echo ""
 
     # --- Files overwritten ---
@@ -398,6 +577,69 @@ print_update_notes() {
         done
     else
         echo "No project files overwritten."
+    fi
+    echo ""
+
+    # --- Per-home files NOT refreshed ---
+    if [ -n "$HOME_KEPT" ] || [ -n "$HOME_KEPT_MERGE" ]; then
+        n=0
+        for p in $HOME_KEPT; do n=$((n + 1)); done
+        for p in $HOME_KEPT_MERGE; do n=$((n + 1)); done
+        echo "Per-home files not refreshed ($n -- yours, never overwritten):"
+        echo ""
+        echo " These exist in a home directory and were left exactly as they"
+        echo " are. The shipped version in this update is newer. Each entry is"
+        echo " one file on up to three lines: the path in the home, then the"
+        echo " shipped copy to compare it with, then what to do with it. The"
+        echo " shipped name drops the role suffix (.userdoc -> none)."
+        echo ""
+        for pair in $HOME_KEPT; do
+            case "$pair" in
+            *:*)
+                echo " ${pair%%:*}"
+                echo " shipped: ${pair#*:}"
+                echo " whole file is yours: cp '${pair#*:}' '${pair%%:*}' takes the shipped version"
+                ;;
+            *) echo " ${pair}" ;;
+            esac
+        done
+        for pair in $HOME_KEPT_MERGE; do
+            case "$pair" in
+            *:*)
+                echo " ${pair%%:*}"
+                echo " shipped: ${pair#*:}"
+                echo " MERGE BY HAND -- do NOT copy: the shipped file is a partial"
+                echo " seed (Xfe) or carries a line of yours (the shell stubs)."
+                ;;
+            *) echo " ${pair}" ;;
+            esac
+        done
+        echo ""
+        echo " Nothing was merged. Review each pair by hand first; the keys"
+        echo " still missing are listed at step 7 and in ${LOG_FILE}."
+    else
+        echo "No per-home files left behind."
+    fi
+
+    # --- Per-home files refreshed ---
+    if [ -n "$HOME_CHANGED" ] || [ -n "$HOME_ADDED" ]; then
+        n=0
+        for f in $HOME_CHANGED; do n=$((n + 1)); done
+        for f in $HOME_ADDED; do n=$((n + 1)); done
+        echo "Per-home files refreshed ($n -- project-owned, backed up):"
+        echo ""
+        echo " The per-home files this update did write. They are in the"
+        echo " home directories, not in ${INSTALL_DIR}: the list above"
+        echo " covers /opt only."
+        echo ""
+        for f in $HOME_CHANGED; do
+            echo " replaced ${f%%:*}   (from ${f#*:})"
+        done
+        for f in $HOME_ADDED; do
+            echo " new      ${f%%:*}   (from ${f#*:})"
+        done
+    else
+        echo "No per-home files were written."
     fi
     echo ""
 
@@ -435,34 +677,6 @@ print_update_notes() {
         echo "No files left alone."
     fi
     echo ""
-
-    # --- Files yours, changed upstream ---
-    if [ -n "$DIVERGED_FILES" ]; then
-        n=$(echo "$DIVERGED_FILES" | wc -w | tr -d ' ')
-        echo "Files yours, changed upstream ($n -- not written):"
-        echo ""
-        echo " The shipped version differs from yours. The updater did not"
-        echo " touch them: review and merge by hand. Each entry names the"
-        echo " file and the shipped copy to compare it with."
-        echo ""
-        for pair in $DIVERGED_FILES; do
-            case "$pair" in
-                *:*)
-                    echo " ${pair%%:*}"
-                    echo "     shipped: ${pair#*:}"
-                    ;;
-                *)
-                    # No separator: a malformed entry. Print it once rather
-                    # than twice identically -- a duplicated path is the
-                    # signature of a missing ':'.
-                    echo " ${pair}"
-                    ;;
-            esac
-        done
-    else
-        echo "No operator files diverged from the shipped versions."
-    fi
-    echo "" 
 
     # --- Preserved (operator-owned) ---
     # Counted from the classification, never hardcoded: the list and the
