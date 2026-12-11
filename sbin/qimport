@@ -60,7 +60,7 @@ export HOME USER
 #-----------------------------------------------------------------------------
 # ARGUMENT CHECK
 #-----------------------------------------------------------------------------
-# One source, plus an optional destination. More than two
+# One source, plus an optional destination. More than three
 # arguments is an error, not a batch operation: each invocation
 # is atomic and its verification unambiguous. To import several
 # files from nnn, select them and use the nnnqimport plugin,
@@ -70,14 +70,15 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
-if [ $# -gt 2 ]; then
-    echo "Error: qimport accepts at most two arguments." >&2
+if [ $# -gt 3 ]; then
+    echo "Error: qimport accepts at most three arguments." >&2
     echo "       For multiple files, select them in nnn and press ;i." >&2
     exit 1
 fi
 
 INPUT="$1"
 DEST="${2:-"$HOME/Downloads"}"
+EXPECT_SUM="${3:-}"
 
 #-----------------------------------------------------------------------------
 # RESOLVE SOURCE PATH INSIDE /home/drop
@@ -141,6 +142,18 @@ if [[ -e "$TARGET" ]]; then
     echo "Error: '$FILENAME' already exists in $DEST." >&2
     echo "       Remove it first, or choose another destination." >&2
     exit 1
+fi
+
+if [ -n "$EXPECT_SUM" ]; then
+    if [ -f "$FILE_DROP" ] && [ ! -L "$FILE_DROP" ]; then
+        ACT_SUM=$(sha256 -q "$FILE_DROP")
+    else
+        ACT_SUM=$( ( cd "$FILE_DROP" && find . -type f -exec sha256 {} + ) | sort | sha256 -q )
+    fi
+    if [ "$ACT_SUM" != "$EXPECT_SUM" ]; then
+        echo "Error: '$FILENAME' does not match the expected digest." >&2
+        exit 1
+    fi
 fi
 
 #-----------------------------------------------------------------------------

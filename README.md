@@ -12,13 +12,13 @@ Qubes-style domain isolation using native Unix users, `pf`, and `ksh`. Web, mail
 and documents run as separate users with no shared access except a policed drop
 zone. No hypervisor, no VM images, no daemon.
 
-About 6,800 lines in total, comments and blank lines excluded
+About 6,850 lines in total, comments and blank lines excluded
 (counted -- see [Recount it](#recount-it)). One person who knows shell
 can read all of it in a day -- and audit it, boundaries and all, in a few.
 
 Every script passes ShellCheck 0.11.0 -- `-s sh` for the installer, `-s ksh`
 for everything else. The documented suppressions, each with its reason, are in
-[SHELLCHECK_v0.4.0.md](./SHELLCHECK_v0.4.0.md).
+[SHELLCHECK_v0.4.1.md](./SHELLCHECK_v0.4.1.md).
 
 Runs on 1 GB of RAM. The installer takes under a minute -- give it fifteen,
 because you should read the dry-run and set the passwords deliberately. The
@@ -28,14 +28,14 @@ Zero lock-in.
 
 
 [![Status](https://img.shields.io/badge/status-beta-orange)](https://github.com/nobraininside/dropQbsd)
-[![Version](https://img.shields.io/badge/version-0.4.0-blue)](https://github.com/nobraininside/dropQbsd)
+[![Version](https://img.shields.io/badge/version-0.4.1-blue)](https://github.com/nobraininside/dropQbsd)
 [![License](https://img.shields.io/badge/license-ISC-green)](./LICENSE)
 [![OpenBSD](https://img.shields.io/badge/OpenBSD-tested-brightgreen)](https://www.openbsd.org/)
 [![FreeBSD](https://img.shields.io/badge/FreeBSD-tested-brightgreen)](https://www.freebsd.org/)
 [![Repo](https://img.shields.io/badge/repo-tangled.org-9cf)](https://tangled.org/nobraininside.tngl.sh/dropQbsd)
 [![Mirror](https://img.shields.io/badge/mirror-GitHub-181717?logo=github)](https://github.com/nobraininside/dropQbsd)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-12-10.
+For dropQbsd 0.4.1. Last reviewed: 2026-12-11.
 
 ---
 
@@ -428,20 +428,21 @@ existing marker and is never asked.
 
 The **only bridge** between domains. A shared directory with strict rules:
 
-- `/home/drop` is `2770 root:drop` -- SGID forces the `drop` group on all files
+- `/home/drop` is `3770 root:drop` -- SGID forces the `drop` group on all
+  files; the sticky bit restricts unlink to the entry's owner
 - Files in transit: `440` (read-only for owner and group)
 - Directories in transit: `570` (group can traverse)
-- Export directories: SGID `2770`, owned by `root:drop`
+- Export directories: SGID+sticky `3770`, owned by `root:drop`
 
 No domain can modify files once placed. A cron job (`enforce_drop`) runs every
 60 seconds, correcting permissions, quarantining violations, and cleaning
 abandoned artifacts.
 
 **Drop zone risk model.** The drop zone root and the export directories are
-`2770` (write for the `drop` group), so any member of the group can remove
-or replace files in transit. This is accepted by design: the members of
-`drop` are the same operator in different compartments, and the real threat
-is a compromised domain, not a hostile one. The mitigations are:
+`3770` (write for the `drop` group, sticky bit set), so any member of the
+group can add a file but can remove or replace only the entries it owns. A
+compromised domain can still fill the zone, and can still replace a file it
+placed itself; it cannot remove or substitute another domain's transit copy. This is accepted by design: the members of `drop` are the same operator in different compartments, and the real threat is a compromised domain, not a hostile one. The mitigations are:
 
 - **`qcp` copies, it does not move** -- the original stays in the sender's
   home, so a file removed from the drop zone is not lost (only its transit
@@ -449,6 +450,9 @@ is a compromised domain, not a hostile one. The mitigations are:
 - **Files in transit are `440`** -- their content cannot be modified in
   place. A compromised domain can delete and re-add a file, but cannot edit
   one it did not place.
+- **A squatted name fails loudly** -- `qcp`/`qmv` never overwrite an entry
+  owned by another domain: they report it and exit non-zero. A squatter
+  therefore costs a retry, not a substitution.
 - **Import is a deliberate, inspected act** -- inspect files before
   importing with `Qinspect` (or `Qprompt qinspect` from a launcher).
   A replaced file is only dangerous if imported without inspection.
@@ -1229,7 +1233,7 @@ and boring -- exactly what you want from a security tool.
 
 Comments and blank lines excluded, in four parts:
 
-- **~3,930** of shell -- what runs: `sbin/`, `libexec/`, `admin/`.
+- **~4,000** of shell -- what runs: `sbin/`, `libexec/`, `admin/`.
   Covered by the signed manifest that `verify_integrity` checks.
 - **~2,280** for the `installer/` and `update.sh` tree -- what builds the
   system. Runs once, as root, before any firewall exists. Not copied to
@@ -1237,7 +1241,7 @@ Comments and blank lines excluded, in four parts:
 - **~500** of shell templates.
 - **74** of C.
 
-Total: about 6,800 lines.
+Total: about 6,850 lines.
 
 Nothing up our sleeve -- the numbers are reproducible:
 
@@ -1264,7 +1268,7 @@ are real lines of real files, and they are included.
 
 The ShellCheck run is reproducible the same way: the commands,
 the pinned version and the expected empty output are in
-[SHELLCHECK_v0.4.0.md](./SHELLCHECK_v0.4.0.md).
+[SHELLCHECK_v0.4.1.md](./SHELLCHECK_v0.4.1.md).
 
 ---
 
@@ -1281,11 +1285,12 @@ the pinned version and the expected empty output are in
 - ✅ `qattach` -- GUI file attach between domains (Xdialog picker, v0.4.0)
 - ✅ Semi-automatic installer (`install.sh`, v0.4.0)
 - ✅ Updater (`update.sh`, v0.4.0) -- preserves config, replaces changed files
+- ✅ Sticky drop zone (`3770`) -- cross-domain unlink closed.
 
 **Planned:**
 
 - 📋 Stricter drop zone model -- staging directories `570` (so a compromised
-  domain cannot remove or replace files in transit) and export directories
+  domain cannot remove or replace a file it placed itself) and export directories
   written by root (`750 root:drop`) instead of by the exporting domain.
   See "Drop zone risk model".
 - 📋 Ports tree submission (OpenBSD first, then FreeBSD)

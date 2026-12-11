@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (semi-automatic procedure)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-12-10.
+For dropQbsd 0.4.1. Last reviewed: 2026-12-11.
 
 dropQbsd runs on **OpenBSD** (7.5+) and **FreeBSD** (14.0+).
 This file covers the **recommended path**: the semi-automatic

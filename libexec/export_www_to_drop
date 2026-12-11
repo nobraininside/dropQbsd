@@ -106,7 +106,7 @@ mkdir -p "$DST"
 TMPDIR=$(mktemp -d /home/userweb/tmp_export.XXXXXX)
 trap 'rm -rf "$TMPDIR"' EXIT INT TERM
 
-ARCHIVE="$TMPDIR/www_$(date +%Y%m%d_%H%M%S).tar.gz"
+ARCHIVE="$TMPDIR/www_$(date +%Y%m%d_%H%M%S)_$$.tar.gz"
 FILENAME=$(basename "$ARCHIVE")
 msg "Compressing: $ARCHIVE"
 nice -n 10 tar -czf "$ARCHIVE" -C "$SRC" .
@@ -131,7 +131,13 @@ if ! cp "$ARCHIVE" "$DST/$FILENAME.tmp"; then
     echo "[ERROR] Failed to copy archive to drop zone." >&2
     exit 1
 fi
-mv "$DST/$FILENAME.tmp" "$DST/$FILENAME"
+if ! mv "$DST/$FILENAME.tmp" "$DST/$FILENAME"; then
+    echo "[ERROR] Cannot publish $FILENAME: the name is held by an entry" >&2
+    echo "[ERROR] owned by another account (sticky export directory)." >&2
+    echo "[ERROR] enforce_drop reclaims foreign entries; retry after the next cycle." >&2
+    rm -f "$DST/$FILENAME.tmp" 2>/dev/null || true
+    exit 1
+fi
 msg "Copied to drop zone (atomic rename)"
 
 #-----------------------------------------------------------------------------

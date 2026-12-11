@@ -426,7 +426,7 @@ home_sync_tree() {
 	# 'Only in dst' is an extra file, not a difference to refresh: cp
 	# will not remove it, so counting it would report "refreshed" on
 	# every run forever.
-	if [ -d "$dst" ] && [ -z "$(diff -rq "$src" "$dst" 2>/dev/null | grep -v '^Only in')" ]; then
+	if [ -d "$dst" ] && ! diff -rq "$src" "$dst" 2>/dev/null | grep -v '^Only in' | grep -q .; then
 		info "unchanged: $dst"
 		return 0
 	fi

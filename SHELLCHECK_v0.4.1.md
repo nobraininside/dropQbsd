@@ -1,7 +1,6 @@
-# dropQbsd v0.4.0 -- SHELLCHECK
+# dropQbsd v0.4.1 -- SHELLCHECK
 
-**Release date:** 2026-12-08
-**Revised:** 2026-12-08
+**Release date:** 2026-12-11
 
 ## Shellcheck 
 

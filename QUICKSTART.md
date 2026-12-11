@@ -1,6 +1,6 @@
 # dropQbsd Quickstart
 
-For dropQbsd 0.4.0. Last reviewed: 2026-11-28.
+For dropQbsd 0.4.1. Last reviewed: 2026-12-11.
 
 This is the **installer-based** path to a working system, not the full
 manual. It gets you to immediate operability. Complete it with

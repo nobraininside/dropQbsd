@@ -4,7 +4,7 @@
 #  Creates the directory tree and applies the permission
 #  model documented in INSTALL_MANUAL.md:
 #
-#    /home/drop            2770 root:drop   (SGID drop zone)
+#    /home/drop            3770 root:drop   (SGID drop zone)
 #    /etc/dropQbsd         755  root:wheel
 #    /opt/dropQbsd         755  root:wheel
 #    /var/log/dropQbsd     750  root:wheel
@@ -40,17 +40,17 @@ create_directories() {
 
     # Drop zone: SGID so the drop group is forced on all entries.
     run chown root:"$GROUP" "$HOME_DROP"
-    run chmod 2770 "$HOME_DROP"
+    run chmod 3770 "$HOME_DROP"
 
     # Drop-zone subdirectories (INSTALL_MANUAL.md 2).
     #
     # Exports: SGID root:drop. The exporting domain writes its archive
-    # here; the importing domain (userdoc) reads it. 2770 is the mode
+    # here; the importing domain (userdoc) reads it. 3770 is the mode
     # enforce_drop enforces, so installer and enforcer agree.
     for d in userweb_export usermail_export; do
         run mkdir -p "$HOME_DROP/$d"
         run chown root:"$GROUP" "$HOME_DROP/$d"
-        run chmod 2770 "$HOME_DROP/$d"
+        run chmod 3770 "$HOME_DROP/$d"
     done
 
     # Quarantine: operator-only, root:wheel 750. Domains must not read

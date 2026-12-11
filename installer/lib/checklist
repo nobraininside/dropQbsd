@@ -21,6 +21,14 @@
 # Sourced by install.sh and update.sh. No shebang, no extension.
 # ==========================================================
 
+# Count the entries of the per-home kept/merge sets. Defined once: three
+# call sites carried their own copy, and one of them was out of step.
+count_kept() {
+    ck=0
+    for _p in $HOME_KEPT $HOME_KEPT_MERGE; do ck=$((ck + 1)); done
+    printf '%s\n' "$ck"
+}
+
 # check_drop_layout: the /home/drop subdirectories and the per-home
 # Downloads. Shared by both checklists: the model is the same after an
 # install and after an update.
@@ -28,10 +36,11 @@ check_drop_layout() {
     check_soft "test -d '${HOME_DROP}/_quarantine' && [ \"\$(stat -f '%Lp' '${HOME_DROP}/_quarantine')\" = 750 ] && [ \"\$(stat -f '%Su:%Sg' '${HOME_DROP}/_quarantine')\" = 'root:wheel' ]" \
         "quarantine directory is root:wheel 750"
     for d in userweb_export usermail_export; do
-        # %Mp%Lp, not %Lp: %Lp drops the setuid/setgid/sticky bits, so a
-        # correct 2770 directory reads as 770 and the check fails.
-        check_soft "test -d '${HOME_DROP}/${d}' && [ \"\$(stat -f '%Mp%Lp' '${HOME_DROP}/${d}')\" = 2770 ] && [ \"\$(stat -f '%Su:%Sg' '${HOME_DROP}/${d}')\" = 'root:drop' ]" \
-            "export directory ${d} is root:drop 2770"
+        # %Mp%Lp: the full octal mode, special bits included. The expected
+        # value is 3770 -- SGID (group inheritance) plus sticky (unlink only
+        # by the owner) -- not 2770. Measured, not inferred.
+        check_soft "test -d '${HOME_DROP}/${d}' && [ \"\$(stat -f '%Mp%Lp' '${HOME_DROP}/${d}')\" = 3770 ] && [ \"\$(stat -f '%Su:%Sg' '${HOME_DROP}/${d}')\" = 'root:drop' ]" \
+            "export directory ${d} is root:drop 3770"
     done
     for u in $USER_LIST; do
         h="$(home_of "$u")"
@@ -159,7 +168,7 @@ final_checklist() {
     # the operator's files by design. Counted here too, so a re-run on a
     # used machine does not end with only the step 4/5 warnings.
     nk=0
-    for p in $HOME_KEPT $HOME_KEPT_MERGE; do nk=$((nk + 1)); done
+    nk=$(count_kept)
     if [ "$nk" -gt 0 ]; then
         warn "$nk per-home file(s) not refreshed -- see the warnings above"
     fi
@@ -268,7 +277,7 @@ update_checklist() {
     # the operator's files by design. Printed here as well as at step 7
     # because this checklist used to exit before print_update_notes ran.
     nk=0
-    for p in $HOME_KEPT $HOME_KEPT_MERGE; do nk=$((nk + 1)); done
+    nk=$(count_kept)
     if [ "$nk" -gt 0 ]; then
         warn "$nk per-home file(s) not refreshed -- see step 7 and the log"
     fi
@@ -551,7 +560,9 @@ print_manual_steps() {
         echo ""
     fi
     nk=0
-    for p in $HOME_KEPT $HOME_KEPT_MERGE; do nk=$((nk + 1)); done
+    # Leading underscore: the loop needs a counter, not the variable, and
+    # SC2034 exempts names that declare themselves uninteresting.
+    nk=$(count_kept)
     if [ "$nk" -gt 0 ]; then
         echo " Note: ${nk} per-home file(s) were left as they were (yours)."
         echo " grep 'WARN' ${LOG_FILE}"

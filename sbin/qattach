@@ -432,6 +432,14 @@ log "selected: $BASENAME"
 STAMP=$(date +%s)
 STAGED="${BASENAME}.$$.${STAMP}.qattach"
 
+stage_sum() {
+    if [ -f "$1" ] && [ ! -L "$1" ]; then
+        sha256 -q "$1"
+    else
+        ( cd "$1" && find . -type f -exec sha256 {} + ) | sort | sha256 -q
+    fi
+}
+
 TMP_DIR=$(mktemp -d "$SRC_HOME/.qattach_stage.XXXXXX") || {
     log "error: cannot create staging directory"
     exit 1
@@ -502,6 +510,7 @@ else
     chmod -h 440 "$DROP_FINAL"
 fi
 log "staged: $STAGED"
+STAGED_SUM=$(stage_sum "$DROP_FINAL")
 
 #-----------------------------------------------------------------------------
 # PHASE 2: PICK THE DESTINATION (from attach.conf)
@@ -575,11 +584,17 @@ if [ -L "$DROP_FINAL" ] || find "$DROP_FINAL" -type l | grep -q .; then
     exit 1
 fi
 
+if [ "$(stage_sum "$DROP_FINAL")" != "$STAGED_SUM" ]; then
+    log "error: staged item changed between phases"
+    rm -rf "$DROP_FINAL"
+    exit 1
+fi
+
 log "qimport as $DST_DOMAIN: $STAGED"
 # Pass the staged name as $1, not interpolated into the -c string:
 # it derives from the selected file, and a name containing quotes
 # or semicolons must not become shell syntax in the destination.
-if ! su -l "$DST_DOMAIN" -c "$WRAPPER $QIMPORT \"\$1\"" -- "$STAGED"; then
+if ! su -l "$DST_DOMAIN" -c "$WRAPPER $QIMPORT \"\$1\" \"\$2\"" -- "$STAGED" "$STAGED_SUM"; then
     log "error: qimport failed for $STAGED as $DST_DOMAIN"
     exit 1
 fi

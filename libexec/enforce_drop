@@ -163,6 +163,20 @@ PERMS_FIXED=0
 CYCLE_FILES=0
 
 #-----------------------------------------------------------------------------
+# 0. DROP ROOT MODE -- SGID + sticky. 
+#-----------------------------------------------------------------------------
+# 3770 = inheritance, and unlink restricted to the entry's owner. Checked every
+# cycle: a manual chmod would otherwise silently undo the protection.
+ROOT_MODE=$(stat -r "$DROP_DIR" 2>/dev/null | awk '{print $3}')
+if [ -n "$ROOT_MODE" ]; then
+    ROOT_PERM=$(printf '%o' $((ROOT_MODE & 07777)))
+    if [ "$ROOT_PERM" != "3770" ]; then
+        chmod 3770 "$DROP_DIR"
+        PERMS_FIXED=$((PERMS_FIXED + 1))
+    fi
+fi
+
+#-----------------------------------------------------------------------------
 # 1. MAIN SANITIZATION LOOP
 #-----------------------------------------------------------------------------
 for item in * .*; do
@@ -313,8 +327,8 @@ find "$DROP_DIR" -maxdepth 1 -type d -name '.staging.*' -mmin +60 \
 exdir="$DROP_DIR/usermail_export"
 if [ -d "$exdir" ]; then
     find "$exdir" -type f -name 'mail_*.tar.gz' -mmin +360 -delete 2>/dev/null
-    find "$exdir" \( ! -user root -o ! -group drop \) -exec chown root:drop {} + 2>/dev/null
-    find "$exdir" -type d ! -perm 2770 -exec chmod 2770 {} + 2>/dev/null
+    find "$exdir" ! -name '*.tmp' \( ! -user root -o ! -group drop \) -exec chown root:drop {} + 2>/dev/null
+    find "$exdir" -type d ! -perm 3770 -exec chmod 3770 {} + 2>/dev/null
     # NEVER touch *.tmp: atomic-publish in progress (see INSTALL_MANUAL.md)
     find "$exdir" -type f ! -name '*.tmp' ! -perm 440 -exec chmod 440 {} + 2>/dev/null
 fi
@@ -323,8 +337,8 @@ fi
 exdir="$DROP_DIR/userweb_export"
 if [ -d "$exdir" ]; then
     find "$exdir" -type f -name 'www_*.tar.gz' -mmin +240 -delete 2>/dev/null
-    find "$exdir" \( ! -user root -o ! -group drop \) -exec chown root:drop {} + 2>/dev/null
-    find "$exdir" -type d ! -perm 2770 -exec chmod 2770 {} + 2>/dev/null
+    find "$exdir" ! -name '*.tmp' \( ! -user root -o ! -group drop \) -exec chown root:drop {} + 2>/dev/null
+    find "$exdir" -type d ! -perm 3770 -exec chmod 3770 {} + 2>/dev/null
     find "$exdir" -type f ! -name '*.tmp' ! -perm 440 -exec chmod 440 {} + 2>/dev/null
 fi
 

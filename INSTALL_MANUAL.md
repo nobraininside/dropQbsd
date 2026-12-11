@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (manual procedure)
 
-For dropQbsd 0.4.0. Last reviewed: 2026-12-04.
+For dropQbsd 0.4.1. Last reviewed: 2026-12-11.
 
 > **This is the manual, step-by-step procedure.** For the
 > recommended path -- the semi-automatic installer and updater --
@@ -355,8 +355,8 @@ mkdir -p /home/drop/usermail_export
 mkdir -p /home/drop/_quarantine
 
 chown root:drop /home/drop /home/drop/userweb_export /home/drop/usermail_export
-chmod 2770 /home/drop
-chmod 2770 /home/drop/userweb_export /home/drop/usermail_export
+chmod 3770 /home/drop
+chmod 3770 /home/drop/userweb_export /home/drop/usermail_export
 chmod 750 /home/drop/_quarantine
 chown root:wheel /home/drop/_quarantine
 chmod 700 /opt/dropQbsd/keys
@@ -383,7 +383,7 @@ chmod 700  /home/userweb/www /home/usermail/.mail
 chmod 2700 /home/userdoc/Sync
 ```
 
-The `2770` mode on `/home/drop` (SGID) forces the `drop` group on every file
+The `3770` mode on `/home/drop` (SGID) forces the `drop` group on every file
 **created** in the directory -- this is what makes the drop zone policed by
 construction rather than by convention. It does not reach files **moved** in:
 `mv` preserves the inode, so the file keeps the group it already had. The gap
@@ -2697,10 +2697,10 @@ After a full installation:
 │   ├── .xprofile                # Stub -> /etc/dropQbsd/kshrc
 │   ├── .xsession                # Stub + WM launch (xenodm)
 │   └── .xinitrc                 # Stub + WM launch (startx)
-├── drop/                        # 2770 root:drop, SGID: the only shared bridge
+├── drop/                        # 3770 root:drop, SGID+sticky: the only bridge
 │   ├── _quarantine/             # 750 root:wheel: quarantined items + tickets
-│   ├── usermail_export/         # 2770 root:drop: mail archives (export -> import)
-│   └── userweb_export/          # 2770 root:drop: www archives (export -> import)
+│   ├── usermail_export/         # 3770 root:drop: mail archives (export > import)
+│   └── userweb_export/          # 3770 root:drop: www archives (export > import)
 ├── userdoc/                     # Documents (700)
 │   ├── Downloads/               # qattach import destination
 │   ├── Sync/                    # libexec/import_* default destination
