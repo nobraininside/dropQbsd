@@ -282,7 +282,7 @@ home_files_summary() {
 
 	if [ "$nk" -gt 0 ]; then
 		warn "per-home files: ${nw} written, ${nk} left as they were"
-		warn " see the warnings above and ${LOG_FILE}"
+		warn "see the warnings above and ${LOG_FILE}"
 	else
 		success "per-home files ensured (${nw} written, none left behind)"
 	fi
@@ -346,18 +346,11 @@ home_install_file() {
 	fi
 }
 
-# seed_keys_missing: the key=value pairs SRC ships that DST does not
-# carry with the same value in the same [section]. One pair per line,
-# "section<TAB>key=value". Empty output means DST already satisfies
-# the seed.
-#
-# Byte comparison is wrong for Xfe: SRC is a PARTIAL template (only the
-# keys dropQbsd overrides) and Xfe writes the live file out in full when
-# it exits, comments included or not. Compare keys, not files.
-#
-# Two files, one awk: file 1 fills want[], file 2 fills have[], END
-# prints the difference. The -s guard matters -- with an empty SRC the
-# FNR==NR idiom also matches the first line of DST.
+# seed_keys_missing: classify SRC's shipped key=value pairs against DST.
+# One line per difference, "kind<TAB>section<TAB>key=value":
+#   MISSING  DST has no such key in that section -- the seed is stale
+#   VALUE    the key exists with a different value -- yours, or Xfe's
+#            own normalisation; NOT a staleness signal
 seed_keys_missing() {
 	[ -s "$1" ] || return 0
 	awk '
@@ -366,7 +359,12 @@ seed_keys_missing() {
 		sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l)
 		if (l == "" || substr(l, 1, 1) == "#") next
 		if (substr(l, 1, 1) == "[") { sec = l; next }
-		want[++n] = sec "\t" l
+		p = index(l, "=")
+		if (p == 0) next
+		wsec[++n] = sec
+		wline[n] = l
+		wkey[n] = substr(l, 1, p - 1)
+		wval[n] = substr(l, p + 1)
 		next
 	}
 	{
@@ -374,11 +372,16 @@ seed_keys_missing() {
 		sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l)
 		if (l == "" || substr(l, 1, 1) == "#") next
 		if (substr(l, 1, 1) == "[") { sec = l; next }
-		have[sec "\t" l] = 1
+		p = index(l, "=")
+		if (p == 0) next
+		have[sec "\t" substr(l, 1, p - 1)] = substr(l, p + 1)
 	}
 	END {
-		for (i = 1; i <= n; i++)
-			if (!(want[i] in have)) print want[i]
+		for (i = 1; i <= n; i++) {
+			k = wsec[i] "\t" wkey[i]
+			if (!(k in have)) print "MISSING\t" wsec[i] "\t" wline[i]
+			else if (have[k] != wval[i]) print "VALUE\t" wsec[i] "\t" wline[i]
+		}
 	}
 	' "$1" "$2"
 }
@@ -404,19 +407,34 @@ install_xfe_seed() {
 	miss="$(mktemp)" || { warn "cannot create temp file"; return 0; }
 	seed_keys_missing "$src" "$dst" > "$miss"
 
-	if [ ! -s "$miss" ]; then
+	nmiss=0
+	ndiff=0
+	while IFS="$(printf '\t')" read -r kind sec kv; do
+		case "$kind" in
+		MISSING) nmiss=$((nmiss + 1)) ;;
+		VALUE)   ndiff=$((ndiff + 1)) ;;
+		esac
+	done < "$miss"
+
+	if [ "$nmiss" -eq 0 ] && [ "$ndiff" -eq 0 ]; then
 		rm -f "$miss"
-		info "unchanged (shipped keys present): $dst"
+		info "unchanged: $dst"
 		return 0
 	fi
 
-	home_record merge "$dst" "$src"
-	warn "kept: shipped keys missing or different in $dst"
-	# Read from the file, not a pipe: a pipe runs this loop in a
-	# subshell and WARN_COUNT would be lost with it.
-	while IFS="$(printf '\t')" read -r sec kv; do
-		warn "  ${sec} ${kv}"
-	done < "$miss"
+	if [ "$nmiss" -gt 0 ]; then
+		home_record merge "$dst" "$src"
+		warn "kept: ${nmiss} shipped key(s) missing from $dst"
+		while IFS="$(printf '\t')" read -r kind sec kv; do
+			[ "$kind" = "MISSING" ] || continue
+			warn "  ${sec} ${kv}"
+		done < "$miss"
+	fi
+
+	if [ "$ndiff" -gt 0 ]; then
+		info "kept: ${ndiff} key(s) differ from the shipped value in $dst (yours)"
+	fi
+
 	rm -f "$miss"
 }
 
@@ -608,8 +626,9 @@ print_update_notes() {
             *:*)
                 echo " ${pair%%:*}"
                 echo " shipped: ${pair#*:}"
-                echo " MERGE BY HAND -- do NOT copy: the shipped file is a partial"
-                echo " seed (Xfe) or carries a line of yours (the shell stubs)."
+                echo " MERGE BY HAND -- do NOT copy: it would drop what the shipped"
+		echo " copy does not carry -- your keys (Xfe ships a partial template)"
+		echo " or your wm line (the shell stubs)."
                 ;;
             *) echo " ${pair}" ;;
             esac
@@ -618,7 +637,7 @@ print_update_notes() {
         echo " Nothing was merged. Review each pair by hand first; the keys"
         echo " still missing are listed at step 7 and in ${LOG_FILE}."
     else
-        echo "No per-home files left behind."
+        echo " No per-home files left behind."
     fi
 
     # --- Per-home files refreshed ---
@@ -639,7 +658,7 @@ print_update_notes() {
             echo " new      ${f%%:*}   (from ${f#*:})"
         done
     else
-        echo "No per-home files were written."
+        echo " No per-home files were written."
     fi
     echo ""
 

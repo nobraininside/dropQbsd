@@ -125,7 +125,7 @@ byte-identical to 0.4.0.
 - `lib/checklist` asserts `3770` with `%Mp%Lp`. `%Lp` is not usable for
   this check -- it reports the permission bits without setgid and sticky,
   so a correct directory reads `770`.
-- `update.sh`, `install.sh` and `templates/` needed no change.
+- `update.sh`, `install.sh` and `templates/` had nothing to change to land `3770`.
 
 ### Documentation
 
@@ -223,3 +223,83 @@ its expected output:
 Tested on OpenBSD 8.0 (laptop and desktop) and FreeBSD 15 desktop.
 ShellCheck 0.11.0 (`-s ksh`, `-s sh` for the installer) re-run on every
 touched script.
+
+
+---
+
+## Revision 2026-12-12
+
+Installer and updater only. No change to the drop zone, the gate, the
+firewall or the directory layout: what follows changes what the updater
+*says* about the files it does not write.
+
+Through 0.4.1 a per-home dotfile that already existed was left alone --
+correctly -- and then appeared nowhere in the report: the only trace was
+a line of scrollback at step 7, and the run ended with
+`[OK] per-home dotfiles ensured` regardless. The mechanism that protects
+the operator's configuration also hid it.
+
+### Fixes
+
+- **Stale per-home files are reported.** An existing dotfile is still
+  never overwritten, but the update report names it, names the shipped
+  copy to compare it with, and counts how many were left behind in its
+  first lines.
+- **Xfe seeds are compared by key.** The shipped `xferc`/`xfwrc` is a
+  partial template and Xfe rewrites the live file in full on exit, so the
+  byte comparison reported every seed on every update -- and offered a
+  `cp` that would have replaced a complete file with a fragment. A
+  **missing** key is reported and recorded; a key whose **value** differs
+  is taken as yours and logged as information, never as a warning.
+- **The update report always prints.** A failed verification no longer
+  suppresses it: `VERSION` stays at the installed value, the report is
+  printed, and the updater exits 1. The checklist used to exit before
+  both, so the version never advanced and the migrations re-ran on the
+  next attempt.
+- **The report has six sections,** not three: files overwritten,
+  per-home files refreshed, per-home files not refreshed, files obsolete,
+  files left alone, preserved.
+- **A copy is never suggested for a file that must be merged.** Each
+  entry says which case it is: the whole file is yours and can be
+  replaced, or copying would drop what the shipped copy does not carry --
+  your keys (Xfe) or your `wm` line (the stubs).
+- **Tree sync is idempotent.** `mc` skins, `nnn` plugins and the Xfe
+  scripts are reported as refreshed only when a shipped file actually
+  differs. Extra files in the destination no longer cause a "refreshed"
+  line on every run; they are still never deleted.
+- **One call to `install_conductor_xbindkeys`,** not two. The duplicate
+  doubled the `~/.xbindkeysrc` entry in the report and the warning about
+  a missing `xbindkeys`.
+
+### Internal
+
+- `lib/common`: `home_record`, `home_install_file`, `install_xfe_seed`,
+  `seed_keys_missing`, `home_sync_tree`, `home_files_summary`. One
+  declared policy per file instead of an implicit decision at each call
+  site.
+- `seed_keys_missing` is the only key-level comparator; it ignores
+  comments and blank lines and respects `[section]` boundaries.
+- `home_files_summary` is called by the two entry points, not by
+  `install_user_dotfiles`: the installer runs that function (step 4)
+  before `install_examples` (step 5), the updater in the opposite order.
+  A summary printed by either function would be green before the other
+  had run.
+- `seed_or_report` and `DIVERGED_FILES` removed: no callers left.
+
+### Documentation
+
+- `README.md`, `INSTALL.md`: the update report is described as six
+  sections, per-home files as reported rather than silently kept, and the
+  backup path for overwritten dotfiles is corrected -- they go to the
+  run's backup directory under a flat name, not to a `.bak` beside the
+  file. The `.bak.<timestamp>` names are `.profile`/`.xsession` moved
+  aside before the stub was installed.
+- `DESIGN_v0.5.0.md`: the plan for the next two roadmap items, with the
+  threat table separating what each closes from what it only moves.
+
+### Upgrading
+
+No manual step. `VERSION` stays `0.4.1`: this is a revision, not a new
+release. Expect the first report to list the Xfe seeds only if a key the
+template ships is genuinely absent from your file -- a value you changed
+is no longer a warning.

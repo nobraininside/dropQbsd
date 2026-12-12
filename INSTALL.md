@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (semi-automatic procedure)
 
-For dropQbsd 0.4.1. Last reviewed: 2026-12-11.
+For dropQbsd 0.4.1.
 
 dropQbsd runs on **OpenBSD** (7.5+) and **FreeBSD** (14.0+).
 This file covers the **recommended path**: the semi-automatic
@@ -761,8 +761,9 @@ The updater prints a report at the end, in six sections:
   the home directories, with the copy they came from.
 - **Per-home files not refreshed** -- files in a home that were left
   exactly as they are, each with the shipped copy to compare against.
-  Entries marked `MERGE BY HAND` must not be copied: the shipped file
-  is a partial seed (Xfe) or carries a line of yours (the stubs).
+  Entries marked `MERGE BY HAND` must not be copied: copying would drop
+  what the shipped copy does not carry -- your keys (the Xfe seed is a
+  partial template) or your `wm` line (the shell stubs).
 - **Files obsolete** -- project files that are no longer in the
   repository. Usually the old copy of a file that moved; the new copy
   is already installed. **Review and delete by hand.**

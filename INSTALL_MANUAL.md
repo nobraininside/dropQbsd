@@ -1,6 +1,6 @@
 # dropQbsd -- Installation (manual procedure)
 
-For dropQbsd 0.4.1. Last reviewed: 2026-12-11.
+For dropQbsd 0.4.1.
 
 > **This is the manual, step-by-step procedure.** For the
 > recommended path -- the semi-automatic installer and updater --
