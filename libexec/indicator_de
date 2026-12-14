@@ -161,6 +161,7 @@ pick_font() {
 
 FONT=$(pick_font)
 
+pending=""; pc=0
 while true; do
     raw=$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null)
     active_id=$(echo "$raw" | sed 's/.*window id # //' | cut -d',' -f1 | tr -d ' ')
@@ -170,8 +171,9 @@ while true; do
         continue
     fi
     owner=$(find_owner "$active_id")
+    if [ "$owner" != "$pending" ]; then pending="$owner"; pc=1; else pc=$((pc+1)); fi
     now=$(date +%s)
-    if [ "$owner" != "$last_owner" ] && [ -n "$owner" ] && [ "$owner" != "unknown" ]; then
+    if [ "$owner" = "$pending" ] && [ "$pc" -ge 2 ] && [ "$owner" != "$last_owner" ] && [ -n "$owner" ] && [ "$owner" != "unknown" ]; then
         if [ $(( now - last_change )) -gt 1 ]; then
             case "$owner" in
                 userweb)    bg_color="#00008B"; text_color="#FFFFFF" ;;

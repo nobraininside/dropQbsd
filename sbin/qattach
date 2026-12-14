@@ -594,7 +594,7 @@ log "qimport as $DST_DOMAIN: $STAGED"
 # Pass the staged name as $1, not interpolated into the -c string:
 # it derives from the selected file, and a name containing quotes
 # or semicolons must not become shell syntax in the destination.
-if ! su -l "$DST_DOMAIN" -c "$WRAPPER $QIMPORT \"\$1\" \"\$2\"" -- "$STAGED" "$STAGED_SUM"; then
+if ! su -l "$DST_DOMAIN" -c "$WRAPPER $QIMPORT \"\$1\" \"\$2\" \"\$3\"" -- "$STAGED" "$DL" "$STAGED_SUM" 2>>"$LOG"; then
     log "error: qimport failed for $STAGED as $DST_DOMAIN"
     exit 1
 fi

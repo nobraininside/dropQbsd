@@ -303,3 +303,50 @@ No manual step. `VERSION` stays `0.4.1`: this is a revision, not a new
 release. Expect the first report to list the Xfe seeds only if a key the
 template ships is genuinely absent from your file -- a value you changed
 is no longer a warning.
+
+---
+
+## Revision 2026-12-14
+
+Corrections to what v0.4.1 shipped, folded into this file rather than a
+new release.
+
+### Fixes
+
+- **Desktop integration copied nothing on a fresh install.**
+  `home_sync_tree` compared source and destination with `diff -rq` and
+  filtered `^Only in` to ignore extra files in the destination. The line
+  does not name its direction: files missing from the destination were
+  discarded too. On a new installation every shipped file is "Only in"
+  the source, the comparison came back empty, and the function reported
+  `unchanged` -- so the mc skins, the nnn plugins and the Xfe scripts
+  were never installed, while step 5 printed `per-home files ensured`
+  and the end-of-run report counted nothing left behind. The comparison
+  now covers the shipped files one by one with `cmp -s`; an extra file
+  in the destination still does not count as a difference, and a refresh
+  is reported only when a shipped file actually differs.
+- **`qattach` passed the digest as the destination path.** The call
+  passed `"$STAGED" "$STAGED_SUM"`, so `qimport` read the SHA256 as its
+  destination directory, failed on a path that does not exist, and
+  `qattach` exited before the confirmation popup -- with no message on
+  screen, because `qimport`'s error went to the subshell's stderr. The
+  call now passes `"$STAGED" "$DL" "$STAGED_SUM"`, the destination
+  explicitly, and the sub-shell's stderr is appended to
+  `/var/log/dropQbsd/qattach.log`, so a failure of this class is visible
+  in the place one looks for it.
+- **`indicator_de`: a domain is announced only after the same owner is
+  seen on two consecutive polls.** Opening a terminal no longer produces
+  two popups -- one for the new domain and one for the domain it replaced
+  -- when focus returns to the previous window for the fraction of a
+  second it takes the new one to map. Restart the indicator for the change
+  to take effect; the script is in the filelist, so re-sign with `Sign`.
+
+### Testing
+
+- The sync regression is reproduced on any installation, new or existing,
+  by removing **one** shipped file -- a single nnn plugin is enough --
+  and re-running the installer: it must come back. A second run must
+  report `unchanged` for all three trees and write nothing.
+- `Qattach` end to end: the third popup appears and the file lands in the
+  destination's `~/Downloads`; `tail -5 /var/log/dropQbsd/qattach.log`
+  shows the import, not `error: qimport failed`.

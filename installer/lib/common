@@ -441,13 +441,24 @@ install_xfe_seed() {
 home_sync_tree() {
 	src="$1"; dst="$2"; own="$3"
 	[ -d "$src" ] || return 0
-	# 'Only in dst' is an extra file, not a difference to refresh: cp
-	# will not remove it, so counting it would report "refreshed" on
-	# every run forever.
-	if [ -d "$dst" ] && ! diff -rq "$src" "$dst" 2>/dev/null | grep -v '^Only in' | grep -q .; then
-		info "unchanged: $dst"
-		return 0
-	fi
+    # Compare the SHIPPED files only. diff -rq cannot be used here:
+    # its "Only in" line does not name the direction, so filtering it
+    # discards files missing from the destination as well -- which is
+    # every file on a fresh install. An extra file in the destination
+    # has never been a reason to refresh.
+    stale=0
+    for f in "$src"/*; do
+        [ -e "$f" ] || continue
+        rel="${f##*/}"
+        if [ ! -f "$dst/$rel" ] || ! cmp -s "$f" "$dst/$rel"; then
+            stale=1
+            break
+        fi
+    done
+    if [ "$stale" -eq 0 ]; then
+        info "unchanged: $dst"
+        return 0
+    fi
 	if [ -e "$dst" ]; then
 		backup_before_overwrite "$dst"
 		home_record changed "$dst" "$src"
