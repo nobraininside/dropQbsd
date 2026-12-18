@@ -816,3 +816,16 @@ file, every permission -- see
 It covers the same ground as the installer, at the level of
 individual commands, and is the reference for understanding what
 the installer does and for troubleshooting.
+
+---
+
+## 9. Removing dropQbsd
+
+There is no uninstaller. Removal is a manual sequence -- stop the services,
+delete the accounts and the trees, rebuild `login.conf`, strip the cron and
+newsyslog entries, restore `doas.conf` and `pf.conf` -- and it takes the
+domain homes with it: anything in `userdoc` goes.
+
+The full sequence, with the OS differences and the order that keeps it
+reversible, is [INSTALL_MANUAL.md](INSTALL_MANUAL.md) section 16, "How to remove
+dropQbsd". Run it as root, and from the console if you touch the firewall.

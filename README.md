@@ -12,7 +12,7 @@ Qubes-style domain isolation using native Unix users, `pf`, and `ksh`. Web, mail
 and documents run as separate users with no shared access except a policed drop
 zone. No hypervisor, no VM images, no daemon.
 
-About 6,870 lines in total, comments and blank lines excluded
+About 6,880 lines in total, comments and blank lines excluded
 (counted -- see [Recount it](#recount-it)). One person who knows shell
 can read all of it in a day -- and audit it, boundaries and all, in a few.
 
@@ -41,9 +41,9 @@ For dropQbsd 0.4.1.
 
 ## Demo
 
-[![dropQbsd demo: launching a disposable browser, moving a file through the drop zone, checking the control panel](thumbnail.jpg)](https://gnulinux.tube/w/aymeWDMEZMbk2YQMqnMm93)
+[![dropQbsd demo: a file crossing three checks -- transit, drop zone, content](thumbnail.webp)](https://odysee.com/@nobraininside:5/dropQbsd_isolation_without_a_hypervisor:2)
 
-Three commands. Three habits. About fifteen minutes. Done.
+dropQbsd -- Isolation without a hypervisor
 
 ---
 
@@ -67,18 +67,17 @@ days.
 Read this before the architecture. If your threat model requires any of the
 following, dropQbsd is not the right tool today -- **Qubes OS is**.
 
-- **X11 input isolation.** X11 shares a single cookie (MIT-MAGIC-COOKIE-1)
-  across all clients on a display. A compromised domain can keylog other
-  domains, capture screenshots, and read the clipboard. This is a fundamental
-  X11 limitation, not a dropQbsd bug. Mitigations in place -- disposable
-  sessions, per-session cookies, XTEST disabled where possible -- reduce the
-  exposure window. They do not close it. **The solution is to move the browser's
-  session to a second X display (`:1`)**, so it stops sharing `:0` with the other
-  domains; `qsurf` presents it on `:0` as a normal window. This is on the
-  roadmap -- see [DESIGN_v0.5.0.md](./DESIGN_v0.5.0.md). It closes the largest
-  part of the problem: no credential for `:0` crosses the boundary. `usermail` and
-  `userdoc` can move the same way later; until then, an exploit in either
-  still sees what you type.
+- **X11 input isolation on `:0`.** Every domain on the conductor's display
+  is a client of the same X server and shares one cookie
+  (MIT-MAGIC-COOKIE-1): a compromised domain can keylog the others, capture
+  screenshots and read the clipboard. This is a fundamental X11 limitation,
+  not a dropQbsd bug. Mitigations -- disposable sessions, per-session
+  cookies, XTEST disabled where possible -- reduce the exposure window; they
+  do not close it. The roadmap closes it for the exposed domain in two
+  reaches of one design: `qsurf` moves `userweb` to `:1`, off `:0`'s client
+  set, and the paired desktop/server configuration moves that display to
+  another machine. `usermail` and `userdoc` remain on `:0`: that residual is
+  recorded, not implied.
 - **Conductor compromise.** The conductor account can launch apps in any domain
   via `run_app`. If the conductor is compromised, all domains are compromised.
   Keep `conductor` minimal: no untrusted binaries, inspect files before importing.
@@ -1243,13 +1242,13 @@ Comments and blank lines excluded, in four parts:
 
 - **~4,000** of shell -- what runs: `sbin/`, `libexec/`, `admin/`.
   Covered by the signed manifest that `verify_integrity` checks.
-- **~2,300** for the `installer/` and `update.sh` tree -- what builds the
+- **~2,310** for the `installer/` and `update.sh` tree -- what builds the
   system. Runs once, as root, before any firewall exists. Not copied to
   `/opt`, so not covered by the manifest: it is read, or it is trusted.
 - **~500** of shell templates.
 - **74** of C.
 
-Total: about 6,870 lines.
+Total: about 6,880 lines.
 
 Nothing up our sleeve -- the numbers are reproducible:
 
@@ -1301,13 +1300,14 @@ the pinned version and the expected empty output are in
   domain cannot remove or replace a file it placed itself) and export directories
   written by root (`750 root:drop`) instead of by the exporting domain.
   See "Drop zone risk model".
-- 📋 `qsurf` and the `:1` session -- `userweb` moves off `:0` to its own X server,
-  linked by `qsurf`.
-- 📋 dropQbsd-paired + server -- WireGuard client-server, `userclear` on the server,
-  and the same `qsurf` mechanism to link desktop and server.
-  The plan for the first two items -- the stricter drop zone and X11
-  input isolation (`qsurf`) -- is in [DESIGN_v0.5.0.md](./DESIGN_v0.5.0.md):
-  what will be built, what each measure closes, and what it only moves.
+- 📋 `qsurf` and the `:1` session -- `userweb` moves to its own X server on
+  VT 2, viewed from `:0` through a loopback RFB viewer with the clipboard
+  disabled. The same split as desktop/server, one machine apart instead of
+  two: `:0` is to `:1` what the desktop is to the server. Closes X11 input
+  isolation for the exposed domain -- it is no longer a client on `:0`;
+  `usermail` and `userdoc` stay there. See [DESIGN_v0.5.0.md](./DESIGN_v0.5.0.md) 2.
+- 📋 dropQbsd-paired + server -- the same split across machines: WireGuard,
+  RFB, `userclear`. One design at two distances, not two features.
 - 📋 Ports tree submission (OpenBSD first, then FreeBSD)
 - 📋 dropQlnx -- a separate Linux variant. Linux has no
   per-user packet filter (no `pf`, no `nftables` uid match), so

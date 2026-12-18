@@ -3011,7 +3011,102 @@ per-domain copy for each popup that runs as a domain.
 
 ---
 
-## 16. License
+## 16. How to remove dropQbsd
+
+It deletes your data: `userdoc` holds the documents and the archive. And it is not a supported uninstaller -- it is this list, run by hand as root, and the last step removes the backups that would have undone the rest.
+
+***0. Keep what matters***. userdel -r takes the homes with it.
+
+```sh
+cp -a /home/userdoc /root/userdoc.saved
+cp /etc/dropQbsd/local.conf /root/local.conf.dropQbsd
+```
+
+***1. Stop the moving parts***: sessions, tmux, the Syncthing service.
+
+```sh
+rcctl stop syncthing_userdoc; rcctl disable syncthing_userdoc
+rm -f /etc/rc.d/syncthing_userdoc
+# FreeBSD: service syncthing_userdoc stop; sysrc -x syncthing_userdoc_enable
+#          rm -f /usr/local/etc/rc.d/syncthing_userdoc
+pkill -u userweb; pkill -u usermail; pkill -u userdoc
+```
+
+***2. Accounts***. The conductor is resolved from its marker, never assumed.
+
+```sh
+CONDUCTOR_USER=$(awk -F: '$5 == "dropQbsd_conductor" { print $1; exit }' /etc/passwd)
+for u in "$CONDUCTOR_USER" userdoc usermail userweb; do
+	[ -n "$u" ] && userdel -r "$u"        # FreeBSD: pw userdel -n "$u" -r
+done
+groupdel drop                             # FreeBSD: pw groupdel drop
+for g in "$CONDUCTOR_USER" userdoc usermail userweb; do
+	[ -n "$g" ] && groupdel "$g" 2>/dev/null
+done
+```
+
+***3. Trees, session entry, key***.
+
+```sh
+rm -rf /home/drop /opt/dropQbsd /etc/dropQbsd /var/log/dropQbsd
+rm -f /usr/local/share/xsessions/dropQbsd.desktop
+rm -f /root/dropQbsd.sec
+rm -f /root/.profile
+mv /root/.profile.bak.* /root/.profile 2>/dev/null
+```
+
+***4. login.conf***: delete from the dropQbsd comment down, rebuild, verify.
+
+```sh
+vi /etc/login.conf
+cap_mkdb /etc/login.conf
+grep -c 'openfiles-cur=32768' /etc/login.conf   # must print 0
+```
+
+***5. Cron and newsyslog***: the same string the installer merged them by.
+
+```sh
+crontab -l | grep -v dropQbsd | crontab -
+grep -v dropQbsd /etc/newsyslog.conf > /tmp/ns && cp /tmp/ns /etc/newsyslog.conf
+rm -f /tmp/ns
+```
+
+***6. doas***: restore the rule the installer backed up -- do not just delete it.
+
+```sh
+ls /var/backups/dropQbsd_*/doas.conf*
+# OpenBSD: cp <backup> /etc/doas.conf
+# FreeBSD: cp <backup> /usr/local/etc/doas.conf
+# No backup: printf 'permit :wheel\n' > /etc/doas.conf
+```
+
+***7. Firewall***, from the console -- not over SSH.
+
+```sh
+ls /etc/pf.conf /etc/pf.conf.bak.*
+pfctl -nf /etc/pf.conf.bak.<stamp>
+pfctl -F all
+cp /etc/pf.conf.bak.<stamp> /etc/pf.conf
+pfctl -f /etc/pf.conf
+pfctl -t mailserver -T show    # gone or empty
+```
+
+***8. Last, the backups*** -- everything above was reversible only through them.
+
+```sh
+rm -rf /var/backups/dropQbsd_*
+```
+
+***9. Close the loop***.
+
+```sh
+grep -c dropQbsd /etc/passwd /etc/group /etc/newsyslog.conf   # 0 0 0
+crontab -l | grep -c dropQbsd                                  # 0
+```
+
+---
+
+## 17. License
 
 ISC. See [LICENSE](./LICENSE).
 
